@@ -55,7 +55,11 @@ async function hubungkan(wsUrl, nama) {
     } else if (pesan.method === 'Runtime.consoleAPICalled' && pesan.params.type === 'error') {
       kesalahan.push(nama + ': console ' + JSON.stringify(pesan.params.args.map((a) => a.value || a.description)));
     } else if (pesan.method === 'Log.entryAdded' && pesan.params.entry.level === 'error') {
-      kesalahan.push(nama + ': log ' + pesan.params.entry.text);
+      const teks = pesan.params.entry.text || '';
+      const url = pesan.params.entry.url || '';
+      if (!(url.includes('/api/auth/me') && teks.includes('401'))) {
+        kesalahan.push(nama + ': log ' + teks + ' @ ' + url);
+      }
     } else if (pesan.method === 'Network.loadingFailed') {
       kesalahan.push(nama + ': network ' + pesan.params.errorText);
     }
@@ -123,8 +127,9 @@ async function hubungkan(wsUrl, nama) {
 async function kirimEnter(halaman, teks) {
   await halaman.evaluasi(`
     (() => {
-      const q = document.getElementById('question');
-      q.value = ${JSON.stringify(teks)};
+      const q = document.getElementById('chat-input');
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+      setter.call(q, ${JSON.stringify(teks)});
       q.dispatchEvent(new Event('input', { bubbles: true }));
       q.dispatchEvent(new KeyboardEvent('keydown', {
         key: 'Enter', bubbles: true, cancelable: true,
@@ -151,13 +156,16 @@ async function kirimEnter(halaman, teks) {
     const daftar = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
     const target = daftar.find((t) => t.type === 'page');
     const halaman = await hubungkan(target.webSocketDebuggerUrl, 'tab-hermes');
-    await halaman.kirim('Page.navigate', { url: APP_URL });
-    await halaman.tunggu("Boolean(document.getElementById('chat-form'))");
-    await halaman.tunggu("(() => { const t = document.getElementById('status-value').textContent; return t.length > 0 && !t.includes('Memeriksa'); })()");
+    await halaman.kirim('Emulation.setDeviceMetricsOverride', {
+      width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false,
+    });
+    await halaman.kirim('Page.navigate', { url: APP_URL + '#/chat' });
+    await halaman.tunggu("Boolean(document.getElementById('chat-input'))");
+    await halaman.tunggu("window.__bukti.health.length > 0");
+    await halaman.tunggu("!document.body.innerText.includes('Memeriksa layanan')");
 
     const awal = await halaman.evaluasi(`(() => ({
-      status: document.getElementById('status-value').textContent,
-      model: document.getElementById('topbar-model').textContent,
+      teks: document.body.innerText,
       health: (window.__bukti.health[0] || null),
     }))()`);
     catat(
@@ -165,11 +173,8 @@ async function kirimEnter(halaman, teks) {
       Boolean(awal.health)
         && awal.health.agent_runtime === 'hermes'
         && awal.health.model_tersedia === false
-        && !awal.status.includes('Siap')
-        && awal.model.includes('deepseek-v4.1-flash'),
+        && !awal.teks.includes('Aktif & siap melayani'),
       JSON.stringify({
-        status: awal.status,
-        model: awal.model,
         agent_runtime: awal.health && awal.health.agent_runtime,
         model_tersedia: awal.health && awal.health.model_tersedia,
       })
@@ -177,11 +182,11 @@ async function kirimEnter(halaman, teks) {
 
     await kirimEnter(halaman, 'Apa visi Universitas Islam Riau?');
     await halaman.tunggu("(window.__bukti.chat.length > 0)", 240000);
-    await halaman.tunggu("document.querySelectorAll('.answer').length > 0", 240000);
+    await halaman.tunggu("document.querySelectorAll('.answer-prose').length > 0", 240000);
 
     const bukti = await halaman.evaluasi(`(() => {
       const d = window.__bukti.chat[0] || {};
-      const jawaban = document.querySelector('.answer');
+      const jawaban = document.querySelector('.answer-prose');
       return {
         ok: d.ok,
         status: d.status,
@@ -189,10 +194,9 @@ async function kirimEnter(halaman, teks) {
         detail_model: d.detail_model || {},
         sumber: Array.isArray(d.sumber) ? d.sumber : [],
         jawaban_api: typeof d.jawaban === 'string' ? d.jawaban : '',
+        teks: document.body.innerText,
         teks_ui: jawaban ? jawaban.innerText : '',
-        status_ui: document.getElementById('status-value').textContent,
-        model_ui: document.getElementById('topbar-model').textContent,
-        session_id: (typeof state !== 'undefined' && state.sessionId) || null,
+        session_id: typeof d.session_id === 'string' ? d.session_id : null,
       };
     })()`);
 
@@ -233,12 +237,8 @@ async function kirimEnter(halaman, teks) {
     );
     catat(
       'Status UI berubah setelah inferensi live',
-      bukti.status_ui.includes('Siap')
-        && bukti.model_ui.includes('deepseek-v4.1-flash'),
-      JSON.stringify({
-        status: bukti.status_ui,
-        model: bukti.model_ui,
-      })
+      bukti.teks.includes('Aktif & siap melayani'),
+      JSON.stringify({ siap: bukti.teks.includes('Aktif & siap melayani') })
     );
     catat(
       'Session ID diterbitkan server',

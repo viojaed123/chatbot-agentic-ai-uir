@@ -12,8 +12,8 @@ berjalan di proses Hermes tersendiri. Model aktifnya adalah
 ## Arsitektur singkat
 
 ```text
-frontend/ (HTML/CSS/JS; Streamlit lama tetap ada)
-        -> web/api.py (FastAPI: sesi, guardrail adapter, endpoint)
+frontend/ (Vue 3 + Vite; Streamlit lama tetap ada)
+        -> web/api.py (FastAPI: sesi, akun, riwayat, guardrail adapter, endpoint)
                 -> app/hermes_runtime.py (klien API Server; BUKAN agent loop)
                         -> Hermes Agent API Server (127.0.0.1:8642)
                                 -> Hermes AIAgent: reasoning + planning + tool loop
@@ -50,18 +50,21 @@ frontend dipetakan ke header Hermes `X-Hermes-Session-Id` dan
 
 ## Menjalankan
 
-Prasyarat: Python 3.10+, dependensi di `requirements.txt`, source Hermes Agent,
-dan `DEEPSEEK_API_KEY` serta `HERMES_API_KEY` di `.env`/environment. Kunci tidak
-boleh ditulis di source code, frontend, log, atau laporan.
+Prasyarat: Python 3.10+, Node.js 20+, dependensi di `requirements.txt`, source
+Hermes Agent, dan `DEEPSEEK_API_KEY` serta `HERMES_API_KEY` di
+`.env`/environment. Kunci tidak boleh ditulis di source code, frontend, log,
+atau laporan.
 
 ```bash
 pip install -r requirements.txt
-# Salin .env.example menjadi .env, lalu isi kredensial tanpa mencetaknya.
+cd frontend && npm ci && npm run build && cd ..
 python scripts/jalankan_hermes.py
 python -m uvicorn web.api:app --host 127.0.0.1 --port 8000
 ```
 
-Buka <http://127.0.0.1:8000/>. `scripts/jalankan_hermes.py` meluncurkan gateway
+Buka <http://127.0.0.1:8000/>. FastAPI menyajikan hasil build
+`frontend/dist`. Untuk pengembangan antarmuka, jalankan `npm run dev` di
+`frontend/`; Vite mem-proxy `/api` ke `127.0.0.1:8000`. `scripts/jalankan_hermes.py` meluncurkan gateway
 Hermes sebagai proses latar, menulis PID/log ke direktori log sementara, dan
 tidak mencetak kredensial. Untuk lingkungan pengujian ini, source berada di
 `%LOCALAPPDATA%\hermes\hermes-agent` dan data root di
@@ -110,44 +113,48 @@ lebih prioritas (`os.environ.setdefault`).
 | Method | Path | Fungsi |
 |---|---|---|
 | `GET` | `/api/health` | Status gateway, runtime, dan bukti model bila sudah ada |
-| `POST` | `/api/chat` | Satu giliran percakapan; mendukung `session_id` opsional |
+| `POST` | `/api/chat` | Satu giliran percakapan; mendukung `session_id`/`conversation_id` opsional |
 | `POST` | `/api/session/reset` | Mengganti ID dan instance sesi |
+| `POST` | `/api/auth/register` | Membuat akun AURA dan sesi login |
+| `POST` | `/api/auth/login` | Masuk dengan email dan kata sandi AURA |
+| `POST` | `/api/auth/logout` | Menghapus sesi login |
+| `GET` | `/api/auth/me` | Profil pemilik sesi login |
+| `GET` | `/api/conversations` | Daftar percakapan milik akun |
+| `GET` | `/api/conversations/{id}` | Isi percakapan milik akun |
+| `DELETE` | `/api/conversations/{id}` | Hapus percakapan milik akun |
 
 `POST /api/chat` mempertahankan field lama (`ok`, `status`, `jawaban`, `sumber`,
 `langkah`, `pesan`, `session_id`, `waktu`, `performansi`) dan menambahkan
 `agent_runtime` serta `detail_model` (`agent`, `run_id`, `model`, `provider`,
-`status`, `usage`). `performansi` berisi waktu, tool, cache, dan token; tidak
-berisi pertanyaan, jawaban, riwayat, atau kredensial.
+`status`, `usage`). Tamu tetap dapat bertanya tanpa akun; `conversation_id`
+hanya berlaku untuk pengguna yang sudah masuk. `performansi` berisi waktu, tool,
+cache, dan token; tidak berisi pertanyaan, jawaban, riwayat, atau kredensial.
+
+Akun dan riwayat disimpan di SQLite `database/aura.db` (override dengan
+`AURA_DB_PATH`). Cookie sesi `aura_session` bersifat HttpOnly, SameSite=Lax,
+berumur 30 hari, dan `Secure` saat permintaan HTTPS.
 
 ## Pengujian
 
 ```bash
-python -m unittest discover -s tests
-python -m unittest tests.test_inferensi_tokenharbor_live -v
-node --check frontend/js/app.js
-node tests/uji_frontend_cdp.js
-node tests/uji_frontend_cdp_hermes.js   # butuh backend AGENT_RUNTIME=hermes
+cd frontend && npm run build && cd ..
+python -m unittest tests.test_api tests.test_auth_riwayat
+node --check tests/uji_frontend_cdp.js
+$env:APP_URL='http://127.0.0.1:8000/'
+node --experimental-websocket tests/uji_frontend_cdp.js
+node --experimental-websocket tests/uji_frontend_cdp_hermes.js   # butuh backend AGENT_RUNTIME=hermes
 ```
 
-Hasil terkini (25 Nov 2026, setelah stabilisasi):
+Hasil terkini (2 Des 2026):
 
-- **334/334** test Python lulus (323 baseline + 11 uji stabilisasi/error handling).
-- **12/12** run terukur memakai tool MCP tanpa argumen gagal; `tool_describe` tidak lagi dipanggil.
-- **14/14** pemeriksaan browser headless dengan API mock.
-- **7/7** pemeriksaan browser headless live terhadap backend Hermes port 8012:
-  health awal jujur, inferensi DeepSeek terverifikasi, jawaban visi UIR, sitasi
-  `uir.ac.id`, status UI berubah setelah inferensi, session ID diterbitkan server,
-  serta tanpa error konsol/jaringan.
-- Integrasi backend port 8013: dua chat bersamaan sukses (16,19 dtk / 20,21 dtk),
-  pertanyaan lanjutan memakai `session_id` yang sama (3,07 dtk / 4,12 dtk),
-  reset menghasilkan ID baru dan chat setelah reset sukses (10,11 dtk). Health
-  awal `model_tersedia=false`, health setelah chat `true`.
-- Satu run CDP live menggunakan 30.205 token total; run integrasi memakai
-  24.977, 29.798, 9.212, 11.892, dan 24.812 token total.
-- Stabilasi: 4/4 konkurensi sukses dengan ID unik; isolasi sesi terverifikasi;
-  akurasi sitasi 4/4; HTTP 401/403, 429, timeout, dan 5xx diuji unit serta
-  diteruskan sebagai status API yang jujur. Latency rata-rata tidak dapat
-  diklaim membaik; detail pengukuran ada di laporan stabilisasi.
+- **25/25** test API dan auth/riwayat lulus.
+- **18/18** pemeriksaan browser headless dengan API mock lulus: beranda,
+  responsif 375px, chat tamu, XSS/sumber, login, daftar, riwayat, hapus,
+  lanjutan `conversation_id`, salin, dan health gagal.
+- Uji live Hermes belum dijalankan ulang terhadap UI Vue di lingkungan ini;
+  skrip live tetap disediakan untuk backend `AGENT_RUNTIME=hermes`.
+- `python -m unittest discover -s tests` membutuhkan paket `mcp` untuk dua modul
+  MCP; tanpa paket itu hasilnya 328 test dengan 2 error impor dan 4 skip.
 
 Rincian bukti, endpoint, tool, performa, warning, dan rollback ada di
 [`LAPORAN_MIGRASI.md`](LAPORAN_MIGRASI.md),
@@ -163,7 +170,8 @@ pengujian memakai 8012/8013, gateway Hermes memakai 8642, Ollama rollback 11434.
 ## Batasan
 
 - Hanya halaman publik `uir.ac.id`; HTTPS eksak, robots, timeout, dan rate limit divalidasi.
-- Sesi hanya di memori proses dan hilang saat server dimatikan.
+- Sesi agen dan riwayat tamu hanya di memori proses; akun serta percakapan
+  pengguna yang masuk tersimpan di SQLite sampai dihapus.
 - Jika bukti kurang, chatbot menjawab jujur `bukti_tidak_cukup` atau
   `sumber_tidak_tersedia`, bukan menebak.
 - `agent.max_turns=5`. Argumen tool kini dijelaskan eksplisit di prompt dan

@@ -13,3 +13,6 @@ __pycache__/
 bukti_qa/
 
 database/*.db
+
+# Frontend Vue/Vite (dist sengaja di-commit agar cukup Python saat deploy)
+frontend/node_modules/
