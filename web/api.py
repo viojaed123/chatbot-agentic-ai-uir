@@ -25,10 +25,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import hermes_runtime, model_client, telemetri
 from app.orchestrator import Orkestrator
 from tools.cari_uir import _validasi_url
+from web.akun import AkunStore, NAMA_COOKIE, UMUR_SESI_HARI
 from web.helpers import cek_model as cek_ollama, sumber_terverifikasi
 
 LOGGER = logging.getLogger(__name__)
@@ -48,6 +50,7 @@ class ChatMasuk(BaseModel):
     """
 
     session_id: Optional[str] = None
+    conversation_id: Optional[str] = None
     question: str = ""
 
 
@@ -55,6 +58,26 @@ class ResetMasuk(BaseModel):
     """Body ``POST /api/session/reset``."""
 
     session_id: Optional[str] = None
+
+
+class MasukAkun(BaseModel):
+    """Body login/daftar akun mahasiswa."""
+
+    email: str = ""
+    password: str = ""
+    nama: str = ""
+
+
+class _FrontendSPA(StaticFiles):
+    """Sajikan aset Vite dan jatuhkan rute SPA ke index.html."""
+
+    async def get_response(self, path, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as galat:
+            if galat.status_code != 404 or path.startswith(("api/", "assets/")):
+                raise
+            return await super().get_response("index.html", scope)
 
 
 @dataclass
@@ -242,6 +265,7 @@ def create_app(
     direktori_frontend: Optional[Path] = None,
     pembuat_runtime: Optional[Callable[[], Any]] = None,
     runtime_aktif: Optional[str] = None,
+    penyimpanan_akun: Optional[AkunStore] = None,
 ) -> FastAPI:
     """Buat aplikasi FastAPI. Parameter memudahkan pengujian tanpa jaringan."""
     app = FastAPI(
@@ -249,6 +273,42 @@ def create_app(
         description="Adapter API untuk chatbot Agentic AI UIR.",
         version="1.0.0",
     )
+    akun_store = penyimpanan_akun or AkunStore()
+    app.state.akun_store = akun_store
+
+    def _pengguna(request: Request):
+        return akun_store.pengguna_dari_token(request.cookies.get(NAMA_COOKIE))
+
+    def _pasang_cookie(respons: JSONResponse, token: str, request: Request):
+        respons.set_cookie(
+            NAMA_COOKIE,
+            token,
+            max_age=UMUR_SESI_HARI * 24 * 60 * 60,
+            httponly=True,
+            samesite="lax",
+            secure=request.url.scheme == "https",
+            path="/",
+        )
+        respons.headers["Cache-Control"] = "no-store"
+        return respons
+
+    def _tanpa_cache(respons: JSONResponse):
+        respons.headers["Cache-Control"] = "no-store"
+        return respons
+
+    def _simpan_riwayat(pengguna, percakapan, pertanyaan, jawaban, sesi_agen):
+        if not pengguna or not percakapan:
+            return
+        try:
+            akun_store.simpan_pertukaran(
+                pengguna["id"],
+                percakapan["id"],
+                pertanyaan,
+                jawaban,
+                sesi_agen,
+            )
+        except Exception:
+            LOGGER.exception("Riwayat percakapan gagal disimpan")
 
     if runtime_aktif is None:
         runtime_aktif = os.environ.get("AGENT_RUNTIME", "hermes")
@@ -279,6 +339,105 @@ def create_app(
             "kesalahan_internal",
             "Terjadi kesalahan internal. Detail telah dicatat dalam log.",
             500,
+        )
+
+    @app.post("/api/auth/register")
+    def daftar_akun(body: MasukAkun, request: Request):
+        try:
+            pengguna = akun_store.daftar(body.email, body.password, body.nama)
+        except ValueError as galat:
+            return _respons("validasi_gagal", str(galat), 400)
+        token = akun_store.buat_sesi(pengguna["id"])
+        return _pasang_cookie(
+            _respons(
+                "berhasil",
+                "Akun mahasiswa berhasil dibuat.",
+                200,
+                pengguna=pengguna,
+            ),
+            token,
+            request,
+        )
+
+    @app.post("/api/auth/login")
+    def login(body: MasukAkun, request: Request):
+        pengguna = akun_store.masuk(body.email, body.password)
+        if pengguna is None:
+            return _tanpa_cache(
+                _respons(
+                    "belum_masuk",
+                    "Email atau kata sandi salah.",
+                    401,
+                )
+            )
+        token = akun_store.buat_sesi(pengguna["id"])
+        return _pasang_cookie(
+            _respons("berhasil", "Berhasil masuk.", 200, pengguna=pengguna),
+            token,
+            request,
+        )
+
+    @app.post("/api/auth/logout")
+    def logout(request: Request):
+        akun_store.hapus_sesi(request.cookies.get(NAMA_COOKIE))
+        respons = _tanpa_cache(_respons("berhasil", "Berhasil keluar.", 200))
+        respons.delete_cookie(NAMA_COOKIE, path="/")
+        return respons
+
+    @app.get("/api/auth/me")
+    def saya(request: Request):
+        pengguna = _pengguna(request)
+        if pengguna is None:
+            return _tanpa_cache(
+                _respons("belum_masuk", "Belum masuk.", 401)
+            )
+        return _tanpa_cache(
+            _respons("berhasil", "", 200, pengguna=pengguna)
+        )
+
+    @app.get("/api/conversations")
+    def daftar_percakapan(request: Request):
+        pengguna = _pengguna(request)
+        if pengguna is None:
+            return _tanpa_cache(
+                _respons("belum_masuk", "Silakan masuk terlebih dahulu.", 401)
+            )
+        return _tanpa_cache(
+            _respons(
+                "berhasil",
+                "",
+                200,
+                conversations=akun_store.daftar_percakapan(pengguna["id"]),
+            )
+        )
+
+    @app.get("/api/conversations/{percakapan_id}")
+    def detail_percakapan(percakapan_id: str, request: Request):
+        pengguna = _pengguna(request)
+        if pengguna is None:
+            return _tanpa_cache(
+                _respons("belum_masuk", "Silakan masuk terlebih dahulu.", 401)
+            )
+        percakapan = akun_store.ambil_percakapan(
+            pengguna["id"], percakapan_id
+        )
+        if percakapan is None:
+            return _respons("tidak_ditemukan", "Percakapan tidak ditemukan.", 404)
+        return _tanpa_cache(
+            _respons("berhasil", "", 200, conversation=percakapan)
+        )
+
+    @app.delete("/api/conversations/{percakapan_id}")
+    def hapus_percakapan(percakapan_id: str, request: Request):
+        pengguna = _pengguna(request)
+        if pengguna is None:
+            return _tanpa_cache(
+                _respons("belum_masuk", "Silakan masuk terlebih dahulu.", 401)
+            )
+        if not akun_store.hapus_percakapan(pengguna["id"], percakapan_id):
+            return _respons("tidak_ditemukan", "Percakapan tidak ditemukan.", 404)
+        return _tanpa_cache(
+            _respons("berhasil", "Percakapan dihapus.", 200)
         )
 
     @app.get("/api/health")
@@ -330,9 +489,19 @@ def create_app(
         }
 
     @app.post("/api/chat")
-    def chat(body: ChatMasuk):
+    def chat(body: ChatMasuk, request: Request):
         telemetri.mulai()
         telemetri.tandai("api_terima")
+        pengguna = _pengguna(request)
+        percakapan = None
+
+        def tambahan_riwayat():
+            if not percakapan:
+                return {}
+            return {
+                "conversation_id": percakapan["id"],
+                "judul": percakapan["judul"],
+            }
 
         try:
             with telemetri.ukur("validasi"):
@@ -341,8 +510,36 @@ def create_app(
             if galat:
                 return _respons("validasi_gagal", galat, 400)
 
+            sesi_masukan = body.session_id
+            if body.conversation_id:
+                if pengguna is None:
+                    return _respons(
+                        "belum_masuk",
+                        "Silakan masuk untuk membuka percakapan tersimpan.",
+                        401,
+                    )
+                percakapan = akun_store.ambil_percakapan(
+                    pengguna["id"], body.conversation_id
+                )
+                if percakapan is None:
+                    return _respons(
+                        "tidak_ditemukan",
+                        "Percakapan tidak ditemukan.",
+                        404,
+                    )
+                sesi_masukan = (
+                    akun_store.sesi_percakapan(
+                        pengguna["id"], body.conversation_id
+                    )
+                    or body.session_id
+                )
+            elif pengguna is not None:
+                percakapan = akun_store.buat_percakapan(
+                    pengguna["id"], pertanyaan
+                )
+
             with telemetri.ukur("pengambilan_sesi"):
-                session_id, sesi = sesi_store.dapatkan(body.session_id)
+                session_id, sesi = sesi_store.dapatkan(sesi_masukan)
             telemetri.tandai("sesi_selesai")
 
             try:
@@ -361,6 +558,23 @@ def create_app(
                         telemetri.tandai("orkestrator_selesai")
             except Exception:
                 LOGGER.exception("Agent runtime gagal memproses pertanyaan")
+                waktu = _waktu()
+                performansi = telemetri.selesai()
+                _simpan_riwayat(
+                    pengguna,
+                    percakapan,
+                    pertanyaan,
+                    {
+                        "konten": "",
+                        "sumber": [],
+                        "status": "kesalahan_internal",
+                        "ok": False,
+                        "waktu": waktu,
+                        "performansi": performansi,
+                        "langkah": 0,
+                    },
+                    session_id,
+                )
                 return _respons(
                     "kesalahan_internal",
                     "Terjadi kesalahan internal. Detail telah dicatat dalam log.",
@@ -368,10 +582,28 @@ def create_app(
                     session_id=session_id,
                     jawaban="",
                     sumber=[],
-                    performansi=telemetri.selesai(),
+                    performansi=performansi,
+                    **tambahan_riwayat(),
                 )
 
             if not isinstance(hasil, dict):
+                waktu = _waktu()
+                performansi = telemetri.selesai()
+                _simpan_riwayat(
+                    pengguna,
+                    percakapan,
+                    pertanyaan,
+                    {
+                        "konten": "",
+                        "sumber": [],
+                        "status": "respons_tidak_valid",
+                        "ok": False,
+                        "waktu": waktu,
+                        "performansi": performansi,
+                        "langkah": 0,
+                    },
+                    session_id,
+                )
                 return _respons(
                     "respons_tidak_valid",
                     "Hasil Orkestrator tidak dapat dibaca.",
@@ -379,7 +611,8 @@ def create_app(
                     session_id=session_id,
                     jawaban="",
                     sumber=[],
-                    performansi=telemetri.selesai(),
+                    performansi=performansi,
+                    **tambahan_riwayat(),
                 )
 
             try:
@@ -396,6 +629,25 @@ def create_app(
             _log_status_sumber(session_id, status_sumber)
             telemetri.tandai("respons_siap")
             trace_id = telemetri.aktif()["trace_id"] if telemetri.aktif() else ""
+            waktu = _waktu()
+            sumber = _sumber_api(hasil, sesi.orkestrator)
+            performansi = telemetri.selesai()
+
+            _simpan_riwayat(
+                pengguna,
+                percakapan,
+                pertanyaan,
+                {
+                    "konten": str(jawaban) if isinstance(jawaban, str) else "",
+                    "sumber": sumber,
+                    "status": str(hasil.get("status", "")),
+                    "ok": bool(hasil.get("ok")),
+                    "waktu": waktu,
+                    "performansi": performansi,
+                    "langkah": langkah,
+                },
+                session_id,
+            )
 
             telemetri.tandai("respons_kirim")
             return _respons(
@@ -404,14 +656,15 @@ def create_app(
                 200,
                 session_id=session_id,
                 jawaban=str(jawaban) if isinstance(jawaban, str) else "",
-                sumber=_sumber_api(hasil, sesi.orkestrator),
+                sumber=sumber,
                 status_sumber=status_sumber,
                 langkah=langkah,
-                waktu=_waktu(),
-                performansi=telemetri.selesai(),
+                waktu=waktu,
+                performansi=performansi,
                 trace_id=trace_id,
                 agent_runtime=runtime_aktif,
                 detail_model=hasil.get("runtime") if isinstance(hasil.get("runtime"), dict) else {},
+                **tambahan_riwayat(),
                 # ok mengikuti hasil agent runtime, bukan status HTTP.
                 **{"ok": bool(hasil.get("ok"))},
             )
@@ -429,15 +682,26 @@ def create_app(
             session_id=session_id,
         )
 
+    @app.api_route(
+        "/api/{jalur:path}",
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    )
+    def api_tidak_dikenal(jalur: str):
+        return _respons(
+            "tidak_ditemukan",
+            f"Endpoint API tidak ditemukan: {jalur}",
+            404,
+        )
+
     folder = direktori_frontend
     if folder is None:
-        folder = Path(__file__).resolve().parent.parent / "frontend"
+        folder = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
     # Frontend belum tentu ada saat pengujian API dijalankan.
     if folder.is_dir():
         app.mount(
             "/",
-            StaticFiles(directory=str(folder), html=True),
+            _FrontendSPA(directory=str(folder), html=True),
             name="frontend",
         )
 
