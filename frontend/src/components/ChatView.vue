@@ -54,7 +54,6 @@ const statusChat = computed(() => {
   return props.health.model_tersedia ? 'Aktif & siap melayani' : 'Model belum tersedia';
 });
 const statusBaik = computed(() => Boolean(props.health?.ok && props.health?.model_tersedia));
-const model = computed(() => props.health?.model_api || props.health?.model || 'deepseek-v4.1-flash:free');
 const judulAktif = computed(() => (
   active.value && active.value.messages.length
     ? active.value.title
@@ -622,7 +621,6 @@ defineExpose({ ask, percakapanBaru, focus: () => textarea.value?.focus() });
           </div>
         </div>
         <div class="flex items-center gap-gutter-sm shrink-0">
-          <span class="hidden xl:inline-flex items-center rounded-full border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-1.5 font-mono text-mono-sm text-light-on-surface-variant max-w-[220px] truncate" :title="model">{{ model }}</span>
           <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-md text-light-on-surface hover:border-light-primary transition-colors duration-state-change" @click="emit('welcome')">
             <AppIcon name="arrow-left" :size="16" />
             <span class="hidden sm:inline">Beranda</span>

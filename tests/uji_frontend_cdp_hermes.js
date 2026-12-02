@@ -237,12 +237,8 @@ async function kirimEnter(halaman, teks) {
     );
     catat(
       'Status UI berubah setelah inferensi live',
-      bukti.teks.includes('Aktif & siap melayani')
-        && bukti.teks.includes('deepseek-v4.1-flash'),
-      JSON.stringify({
-        siap: bukti.teks.includes('Aktif & siap melayani'),
-        model: bukti.teks.includes('deepseek-v4.1-flash'),
-      })
+      bukti.teks.includes('Aktif & siap melayani'),
+      JSON.stringify({ siap: bukti.teks.includes('Aktif & siap melayani') })
     );
     catat(
       'Session ID diterbitkan server',

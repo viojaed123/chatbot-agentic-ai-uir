@@ -8,7 +8,6 @@ const props = defineProps({
 });
 const emit = defineEmits(['back', 'chat', 'login']);
 
-const model = computed(() => props.health?.model_api || props.health?.model || 'deepseek-v4.1-flash:free');
 const runtime = computed(() => props.health?.agent_runtime === 'internal' ? 'Orkestrator internal' : 'Hermes Agent Runtime');
 const penyedia = computed(() => {
   const nilai = String(props.health?.penyedia || '').toLowerCase();
@@ -25,7 +24,7 @@ const fakta = computed(() => [
   },
   {
     judul: 'Penalaran agen',
-    isi: `${penyedia.value} melalui ${runtime.value}, memakai model ${model.value}.`,
+    isi: `${penyedia.value} melalui ${runtime.value}.`,
     ikon: 'spark',
   },
   {
