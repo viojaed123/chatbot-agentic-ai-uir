@@ -1,0 +1,160 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-light-surface text-light-on-surface font-body antialiased;
+  }
+
+  ::selection {
+    @apply bg-light-surface-variant text-light-primary;
+  }
+
+  button,
+  input,
+  textarea {
+    font: inherit;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  .answer-prose {
+    @apply font-body text-body-lg text-light-on-surface;
+  }
+
+  .answer-prose > * + * {
+    margin-top: 0.85rem;
+  }
+
+  .answer-prose p {
+    @apply text-pretty;
+  }
+
+  .answer-prose .md-title {
+    @apply font-headline text-title-lg text-light-on-surface mb-gutter-sm;
+  }
+
+  .answer-prose .md-h {
+    @apply font-title text-title-md text-light-on-surface;
+  }
+
+  .answer-prose .md-lead {
+    @apply font-title text-title-md text-light-primary;
+  }
+
+  .answer-prose .md-list {
+    @apply flex flex-col gap-gutter-xs pl-5 my-gutter-sm list-disc;
+  }
+
+  .answer-prose .md-list .md-list {
+    @apply mt-gutter-xs mb-0;
+  }
+
+  .answer-prose .md-list li::marker {
+    @apply text-light-primary;
+  }
+
+  .answer-prose .md-link,
+  .answer-prose .md-source-link {
+    @apply text-light-primary underline decoration-light-primary/30 underline-offset-2 hover:decoration-light-primary;
+  }
+
+  .answer-prose .md-code-inline {
+    @apply rounded-sm bg-light-surface-container px-1.5 py-0.5 font-mono text-[0.86em] text-light-primary;
+  }
+
+  .answer-prose .md-code {
+    @apply overflow-x-auto rounded-DEFAULT bg-light-inverse-surface p-gutter-md font-mono text-mono-md text-light-inverse-on-surface;
+  }
+
+  .answer-prose .md-quote {
+    @apply rounded-DEFAULT border-l-4 border-light-primary/40 bg-light-surface-container-low px-gutter-md py-gutter-sm text-light-on-surface-variant;
+  }
+
+  .answer-prose .md-hr {
+    @apply my-gutter-md border-light-outline-variant;
+  }
+
+  .answer-prose .md-table-scroll {
+    @apply overflow-x-auto rounded-DEFAULT border border-light-outline-variant;
+  }
+
+  .answer-prose .md-table {
+    @apply w-full border-collapse text-left font-body text-body-sm;
+  }
+
+  .answer-prose .md-table th,
+  .answer-prose .md-table td {
+    @apply border-b border-light-outline-variant px-gutter-sm py-2 align-top;
+  }
+
+  .answer-prose .md-table th {
+    @apply bg-light-surface-container-low font-label text-label-md text-light-on-surface;
+  }
+
+  .answer-prose .md-figure {
+    @apply font-title text-light-primary;
+  }
+
+  .answer-prose .md-sources {
+    @apply mt-gutter-md border-t border-light-outline-variant pt-gutter-sm;
+  }
+
+  .answer-prose .md-sources h4 {
+    @apply font-label text-label-md text-light-on-surface-variant mb-gutter-xs;
+  }
+
+  .answer-prose .md-source-list {
+    @apply flex flex-col gap-gutter-xs;
+  }
+
+  .answer-prose .md-source-link {
+    @apply break-all font-mono text-mono-sm;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #BFC9BE transparent;
+  }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #BFC9BE transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #BFC9BE;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
