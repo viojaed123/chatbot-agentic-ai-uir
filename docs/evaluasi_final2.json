@@ -1,0 +1,376 @@
+{
+  "ringkasan": {
+    "jumlah": 5,
+    "lolos": 5,
+    "akurasi_persentase": 100.0,
+    "klaim": 27,
+    "klaim_terverifikasi": 27,
+    "klaim_persentase": 100.0
+  },
+  "data": [
+    {
+      "id": "visi_misi",
+      "pertanyaan": "Apa visi dan misi Universitas Islam Riau menurut situs resminya?",
+      "lulus": true,
+      "jenis": "faktual",
+      "lanjutan": false,
+      "klaim": [
+        {
+          "id": "visi",
+          "klaim": "Menjadi Universitas Islam Berkelas Dunia Berbasis Iman dan Takwa",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "visi_2041",
+          "klaim": "Visi UIR tahun 2041",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "misi_alquran",
+          "klaim": "Menerapkan Alquran dan Sunnah",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "misi_global",
+          "klaim": "Menyelenggarakan pendidikan global berbasis iman dan takwa",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "misi_penelitian",
+          "klaim": "Mengembangkan ilmu pengetahuan dan teknologi",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "misi_pengabdian",
+          "klaim": "Melaksanakan pengabdian kepada masyarakat",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        }
+      ],
+      "klaim_wajib": 6,
+      "klaim_lulus": 6,
+      "klaim_gagal": [],
+      "terlarang_ditemukan": [],
+      "url_dikutip": [
+        "https://uir.ac.id/profil/",
+        "https://uir.ac.id/en/profile/"
+      ],
+      "url_sumber": [
+        "https://uir.ac.id/profil/",
+        "https://uir.ac.id/en/profile/"
+      ],
+      "ada_sitasi": true,
+      "semua_url_tersumber": true,
+      "sumber_teks_tersedia": true,
+      "alasan": []
+    },
+    {
+      "id": "pimpinan",
+      "pertanyaan": "Siapa pimpinan Universitas Islam Riau?",
+      "lulus": true,
+      "jenis": "faktual",
+      "lanjutan": false,
+      "klaim": [
+        {
+          "id": "rektor_admiral",
+          "klaim": "Rektor Admiral",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "wr_akademik",
+          "klaim": "Wakil Rektor Akademik Riset dan Inovasi Fathurrahman",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "wr_administrasi",
+          "klaim": "Wakil Rektor Administrasi dan Sumberdaya Firdaus AR",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "wr_kemahasiswaan",
+          "klaim": "Wakil Rektor Kemahasiswaan Alumni Kerjasama dan Dakwah Islamiah Deddy Purnomo Retno",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        }
+      ],
+      "klaim_wajib": 4,
+      "klaim_lulus": 4,
+      "klaim_gagal": [],
+      "terlarang_ditemukan": [],
+      "url_dikutip": [
+        "https://uir.ac.id/profil/pimpinan-uir/"
+      ],
+      "url_sumber": [
+        "https://uir.ac.id/profil/pimpinan-uir/"
+      ],
+      "ada_sitasi": true,
+      "semua_url_tersumber": true,
+      "sumber_teks_tersedia": true,
+      "alasan": []
+    },
+    {
+      "id": "jumlah_prodi",
+      "pertanyaan": "Berapa jumlah program studi S1 dan program profesi UIR?",
+      "lulus": true,
+      "jenis": "faktual",
+      "lanjutan": false,
+      "klaim": [
+        {
+          "id": "prodi_s1",
+          "klaim": "34 program studi S1",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "prodi_profesi",
+          "klaim": "2 program profesi",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "jumlah_fakultas",
+          "klaim": "9 fakultas",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        }
+      ],
+      "klaim_wajib": 3,
+      "klaim_lulus": 3,
+      "klaim_gagal": [],
+      "terlarang_ditemukan": [],
+      "url_dikutip": [
+        "https://uir.ac.id/program-pendidikan/",
+        "https://uir.ac.id/uir-resmi-kantongi-izin-pembukaan-program-studi-kedokteran-gigi-dan-pendidikan-profesi-kedokteran-gigi/",
+        "https://uir.ac.id/program-studi-pendidikan-profesi-psikolog-uir-resmi-di-buka/"
+      ],
+      "url_sumber": [
+        "https://uir.ac.id/program-pendidikan/",
+        "https://uir.ac.id/program-studi-pendidikan-profesi-psikolog-uir-resmi-di-buka/",
+        "https://uir.ac.id/uir-resmi-kantongi-izin-pembukaan-program-studi-kedokteran-gigi-dan-pendidikan-profesi-kedokteran-gigi/"
+      ],
+      "ada_sitasi": true,
+      "semua_url_tersumber": true,
+      "sumber_teks_tersedia": true,
+      "alasan": []
+    },
+    {
+      "id": "fakultas",
+      "pertanyaan": "Apa saja fakultas yang ada di UIR?",
+      "lulus": true,
+      "jenis": "faktual",
+      "lanjutan": false,
+      "klaim": [
+        {
+          "id": "fak_hukum",
+          "klaim": "Fakultas Hukum",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_agama",
+          "klaim": "Fakultas Agama Islam",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_teknik",
+          "klaim": "Fakultas Teknik",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_pertanian",
+          "klaim": "Fakultas Pertanian",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_ekonomi",
+          "klaim": "Fakultas Ekonomi dan Bisnis",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_keguruan",
+          "klaim": "Fakultas Keguruan dan Ilmu Pendidikan",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_komunikasi",
+          "klaim": "Fakultas Ilmu Komunikasi",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_sosial",
+          "klaim": "Fakultas Ilmu Sosial dan Politik",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_psikologi",
+          "klaim": "Fakultas Psikologi",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "jumlah_fakultas",
+          "klaim": "9 fakultas",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        }
+      ],
+      "klaim_wajib": 10,
+      "klaim_lulus": 10,
+      "klaim_gagal": [],
+      "terlarang_ditemukan": [],
+      "url_dikutip": [
+        "https://uir.ac.id/program-pendidikan/"
+      ],
+      "url_sumber": [
+        "https://uir.ac.id/program-pendidikan/"
+      ],
+      "ada_sitasi": true,
+      "semua_url_tersumber": true,
+      "sumber_teks_tersedia": true,
+      "alasan": []
+    },
+    {
+      "id": "sejarah",
+      "pertanyaan": "Jelaskan sejarah singkat Universitas Islam Riau.",
+      "lulus": true,
+      "jenis": "faktual",
+      "lanjutan": false,
+      "klaim": [
+        {
+          "id": "berdiri_1962",
+          "klaim": "Berdiri 4 September 1962",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "ylpi",
+          "klaim": "Di bawah Yayasan Lembaga Pendidikan Islam YLPI",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "tertua_riau",
+          "klaim": "Perguruan tinggi tertua di Provinsi Riau",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "peresmian_1963",
+          "klaim": "Diresmikan 18 April 1963",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        }
+      ],
+      "klaim_wajib": 4,
+      "klaim_lulus": 4,
+      "klaim_gagal": [],
+      "terlarang_ditemukan": [],
+      "url_dikutip": [
+        "https://uir.ac.id/profil/"
+      ],
+      "url_sumber": [
+        "https://uir.ac.id/profil/"
+      ],
+      "ada_sitasi": true,
+      "semua_url_tersumber": true,
+      "sumber_teks_tersedia": true,
+      "alasan": []
+    }
+  ]
+}

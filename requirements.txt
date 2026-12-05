@@ -6,3 +6,6 @@ streamlit>=1.67,<2
 # Orkestrator; tidak menjalankan tool atau model secara langsung.
 fastapi>=0.115,<1
 uvicorn>=0.30,<1
+
+# MCP server "uir" yang dijalankan Hermes Agent (mcp_uir_server.py).
+mcp>=1.0,<3

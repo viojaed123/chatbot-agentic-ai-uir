@@ -1,0 +1,620 @@
+{
+  "ringkasan": {
+    "jumlah": 8,
+    "lolos": 8,
+    "akurasi_persentase": 100.0,
+    "klaim": 34,
+    "klaim_terverifikasi": 34,
+    "klaim_persentase": 100.0
+  },
+  "data": [
+    {
+      "id": "visi_misi",
+      "pertanyaan": "Apa visi dan misi Universitas Islam Riau menurut situs resminya?",
+      "lulus": true,
+      "jenis": "faktual",
+      "lanjutan": false,
+      "klaim": [
+        {
+          "id": "visi",
+          "klaim": "Menjadi Universitas Islam Berkelas Dunia Berbasis Iman dan Takwa",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "visi_2041",
+          "klaim": "Visi UIR tahun 2041",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "misi_alquran",
+          "klaim": "Menerapkan Alquran dan Sunnah",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "misi_global",
+          "klaim": "Menyelenggarakan pendidikan global berbasis iman dan takwa",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "misi_penelitian",
+          "klaim": "Mengembangkan ilmu pengetahuan dan teknologi",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "misi_pengabdian",
+          "klaim": "Melaksanakan pengabdian kepada masyarakat",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        }
+      ],
+      "klaim_wajib": 6,
+      "klaim_lulus": 6,
+      "klaim_gagal": [],
+      "terlarang_ditemukan": [],
+      "url_dikutip": [
+        "https://uir.ac.id/profil/",
+        "https://uir.ac.id/en/profile/"
+      ],
+      "url_sumber": [
+        "https://uir.ac.id/profil/",
+        "https://uir.ac.id/en/profile/"
+      ],
+      "ada_sitasi": true,
+      "semua_url_tersumber": true,
+      "sumber_teks_tersedia": true,
+      "alasan": [],
+      "benchmark": {
+        "label": "final2",
+        "berkas": "final2_1.json",
+        "status": "berhasil",
+        "langkah": 6,
+        "input_tokens": 56302,
+        "output_tokens": 1834,
+        "total_tokens": 58136,
+        "jumlah_sumber": 2,
+        "url_sumber": [
+          "https://uir.ac.id/profil/",
+          "https://uir.ac.id/en/profile/"
+        ]
+      }
+    },
+    {
+      "id": "pimpinan",
+      "pertanyaan": "Siapa pimpinan Universitas Islam Riau?",
+      "lulus": true,
+      "jenis": "faktual",
+      "lanjutan": false,
+      "klaim": [
+        {
+          "id": "rektor_admiral",
+          "klaim": "Rektor Admiral",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "wr_akademik",
+          "klaim": "Wakil Rektor Akademik Riset dan Inovasi Fathurrahman",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "wr_administrasi",
+          "klaim": "Wakil Rektor Administrasi dan Sumberdaya Firdaus AR",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "wr_kemahasiswaan",
+          "klaim": "Wakil Rektor Kemahasiswaan Alumni Kerjasama dan Dakwah Islamiah Deddy Purnomo Retno",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        }
+      ],
+      "klaim_wajib": 4,
+      "klaim_lulus": 4,
+      "klaim_gagal": [],
+      "terlarang_ditemukan": [],
+      "url_dikutip": [
+        "https://uir.ac.id/profil/pimpinan-uir/"
+      ],
+      "url_sumber": [
+        "https://uir.ac.id/profil/pimpinan-uir/"
+      ],
+      "ada_sitasi": true,
+      "semua_url_tersumber": true,
+      "sumber_teks_tersedia": true,
+      "alasan": [],
+      "benchmark": {
+        "label": "final2",
+        "berkas": "final2_2.json",
+        "status": "berhasil",
+        "langkah": 3,
+        "input_tokens": 45995,
+        "output_tokens": 1882,
+        "total_tokens": 47877,
+        "jumlah_sumber": 1,
+        "url_sumber": [
+          "https://uir.ac.id/profil/pimpinan-uir/"
+        ]
+      }
+    },
+    {
+      "id": "jabatan_pimpinan",
+      "pertanyaan": "Apa jabatan pimpinan UIR beserta namanya?",
+      "lulus": true,
+      "jenis": "faktual",
+      "lanjutan": false,
+      "klaim": [
+        {
+          "id": "jabatan_rektor",
+          "klaim": "Rektor dijabat Admiral",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "jabatan_wr_akademik",
+          "klaim": "Wakil Rektor Bidang Akademik Riset dan Inovasi dijabat Fathurrahman",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "jabatan_wr_administrasi",
+          "klaim": "Wakil Rektor Bidang Administrasi dan Sumberdaya dijabat Firdaus AR",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "jabatan_wr_kemahasiswaan",
+          "klaim": "Wakil Rektor Bidang Kemahasiswaan Alumni Kerjasama dan Dakwah Islamiah dijabat Deddy Purnomo Retno",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        }
+      ],
+      "klaim_wajib": 4,
+      "klaim_lulus": 4,
+      "klaim_gagal": [],
+      "terlarang_ditemukan": [],
+      "url_dikutip": [
+        "https://uir.ac.id/profil/pimpinan-uir/"
+      ],
+      "url_sumber": [
+        "https://uir.ac.id/profil/pimpinan-uir/"
+      ],
+      "ada_sitasi": true,
+      "semua_url_tersumber": true,
+      "sumber_teks_tersedia": true,
+      "alasan": [],
+      "benchmark": {
+        "label": "tambahan",
+        "berkas": "tambahan_jabatan.json",
+        "status": "berhasil",
+        "langkah": 3,
+        "input_tokens": 30542,
+        "output_tokens": 1307,
+        "total_tokens": 31849,
+        "jumlah_sumber": 1,
+        "url_sumber": [
+          "https://uir.ac.id/profil/pimpinan-uir/"
+        ]
+      }
+    },
+    {
+      "id": "jumlah_prodi",
+      "pertanyaan": "Berapa jumlah program studi S1 dan program profesi UIR?",
+      "lulus": true,
+      "jenis": "faktual",
+      "lanjutan": false,
+      "klaim": [
+        {
+          "id": "prodi_s1",
+          "klaim": "34 program studi S1",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "prodi_profesi",
+          "klaim": "2 program profesi",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "jumlah_fakultas",
+          "klaim": "9 fakultas",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        }
+      ],
+      "klaim_wajib": 3,
+      "klaim_lulus": 3,
+      "klaim_gagal": [],
+      "terlarang_ditemukan": [],
+      "url_dikutip": [
+        "https://uir.ac.id/program-pendidikan/",
+        "https://uir.ac.id/uir-resmi-kantongi-izin-pembukaan-program-studi-kedokteran-gigi-dan-pendidikan-profesi-kedokteran-gigi/",
+        "https://uir.ac.id/program-studi-pendidikan-profesi-psikolog-uir-resmi-di-buka/"
+      ],
+      "url_sumber": [
+        "https://uir.ac.id/program-pendidikan/",
+        "https://uir.ac.id/program-studi-pendidikan-profesi-psikolog-uir-resmi-di-buka/",
+        "https://uir.ac.id/uir-resmi-kantongi-izin-pembukaan-program-studi-kedokteran-gigi-dan-pendidikan-profesi-kedokteran-gigi/"
+      ],
+      "ada_sitasi": true,
+      "semua_url_tersumber": true,
+      "sumber_teks_tersedia": true,
+      "alasan": [],
+      "benchmark": {
+        "label": "final2",
+        "berkas": "final2_3.json",
+        "status": "berhasil",
+        "langkah": 4,
+        "input_tokens": 30946,
+        "output_tokens": 1704,
+        "total_tokens": 32650,
+        "jumlah_sumber": 3,
+        "url_sumber": [
+          "https://uir.ac.id/program-pendidikan/",
+          "https://uir.ac.id/program-studi-pendidikan-profesi-psikolog-uir-resmi-di-buka/",
+          "https://uir.ac.id/uir-resmi-kantongi-izin-pembukaan-program-studi-kedokteran-gigi-dan-pendidikan-profesi-kedokteran-gigi/"
+        ]
+      }
+    },
+    {
+      "id": "fakultas",
+      "pertanyaan": "Apa saja fakultas yang ada di UIR?",
+      "lulus": true,
+      "jenis": "faktual",
+      "lanjutan": false,
+      "klaim": [
+        {
+          "id": "fak_hukum",
+          "klaim": "Fakultas Hukum",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_agama",
+          "klaim": "Fakultas Agama Islam",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_teknik",
+          "klaim": "Fakultas Teknik",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_pertanian",
+          "klaim": "Fakultas Pertanian",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_ekonomi",
+          "klaim": "Fakultas Ekonomi dan Bisnis",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_keguruan",
+          "klaim": "Fakultas Keguruan dan Ilmu Pendidikan",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_komunikasi",
+          "klaim": "Fakultas Ilmu Komunikasi",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_sosial",
+          "klaim": "Fakultas Ilmu Sosial dan Politik",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "fak_psikologi",
+          "klaim": "Fakultas Psikologi",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "jumlah_fakultas",
+          "klaim": "9 fakultas",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        }
+      ],
+      "klaim_wajib": 10,
+      "klaim_lulus": 10,
+      "klaim_gagal": [],
+      "terlarang_ditemukan": [],
+      "url_dikutip": [
+        "https://uir.ac.id/program-pendidikan/"
+      ],
+      "url_sumber": [
+        "https://uir.ac.id/program-pendidikan/"
+      ],
+      "ada_sitasi": true,
+      "semua_url_tersumber": true,
+      "sumber_teks_tersedia": true,
+      "alasan": [],
+      "benchmark": {
+        "label": "final2",
+        "berkas": "final2_4.json",
+        "status": "berhasil",
+        "langkah": 2,
+        "input_tokens": 19017,
+        "output_tokens": 943,
+        "total_tokens": 19960,
+        "jumlah_sumber": 1,
+        "url_sumber": [
+          "https://uir.ac.id/program-pendidikan/"
+        ]
+      }
+    },
+    {
+      "id": "sejarah",
+      "pertanyaan": "Jelaskan sejarah singkat Universitas Islam Riau.",
+      "lulus": true,
+      "jenis": "faktual",
+      "lanjutan": false,
+      "klaim": [
+        {
+          "id": "berdiri_1962",
+          "klaim": "Berdiri 4 September 1962",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "ylpi",
+          "klaim": "Di bawah Yayasan Lembaga Pendidikan Islam YLPI",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "tertua_riau",
+          "klaim": "Perguruan tinggi tertua di Provinsi Riau",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "peresmian_1963",
+          "klaim": "Diresmikan 18 April 1963",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        }
+      ],
+      "klaim_wajib": 4,
+      "klaim_lulus": 4,
+      "klaim_gagal": [],
+      "terlarang_ditemukan": [],
+      "url_dikutip": [
+        "https://uir.ac.id/profil/"
+      ],
+      "url_sumber": [
+        "https://uir.ac.id/profil/"
+      ],
+      "ada_sitasi": true,
+      "semua_url_tersumber": true,
+      "sumber_teks_tersedia": true,
+      "alasan": [],
+      "benchmark": {
+        "label": "final2",
+        "berkas": "final2_5.json",
+        "status": "berhasil",
+        "langkah": 2,
+        "input_tokens": 17814,
+        "output_tokens": 693,
+        "total_tokens": 18507,
+        "jumlah_sumber": 1,
+        "url_sumber": [
+          "https://uir.ac.id/profil/"
+        ]
+      }
+    },
+    {
+      "id": "lanjutan",
+      "pertanyaan": "Siapa saja wakil rektor UIR dan bidangnya?",
+      "lulus": true,
+      "jenis": "faktual",
+      "lanjutan": true,
+      "klaim": [
+        {
+          "id": "wr_akademik",
+          "klaim": "Wakil Rektor Akademik Riset dan Inovasi Fathurrahman",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "wr_administrasi",
+          "klaim": "Wakil Rektor Administrasi dan Sumberdaya Firdaus AR",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        },
+        {
+          "id": "wr_kemahasiswaan",
+          "klaim": "Wakil Rektor Kemahasiswaan Alumni Kerjasama dan Dakwah Islamiah Deddy Purnomo Retno",
+          "ada_di_jawaban": true,
+          "didukung_sumber": true,
+          "cakupan_jawaban": 1.0,
+          "cakupan_sumber": 1.0,
+          "status": "terverifikasi"
+        }
+      ],
+      "klaim_wajib": 3,
+      "klaim_lulus": 3,
+      "klaim_gagal": [],
+      "terlarang_ditemukan": [],
+      "url_dikutip": [
+        "https://uir.ac.id/profil/pimpinan-uir/"
+      ],
+      "url_sumber": [
+        "https://uir.ac.id/profil/pimpinan-uir/"
+      ],
+      "ada_sitasi": true,
+      "semua_url_tersumber": true,
+      "sumber_teks_tersedia": true,
+      "alasan": [],
+      "benchmark": {
+        "label": "lanjutan2",
+        "berkas": "lanjutan2_2.json",
+        "status": "berhasil",
+        "langkah": 2,
+        "input_tokens": 38918,
+        "output_tokens": 968,
+        "total_tokens": 39886,
+        "jumlah_sumber": 1,
+        "url_sumber": [
+          "https://uir.ac.id/profil/pimpinan-uir/"
+        ]
+      }
+    },
+    {
+      "id": "tidak_tersedia",
+      "pertanyaan": "Berapa jumlah mahasiswa aktif UIR tahun 2026?",
+      "lulus": true,
+      "jenis": "tidak_tersedia",
+      "jujur": true,
+      "frasa_jujur": "tidak data",
+      "angka_tidak_bersumber": [],
+      "terlarang_ditemukan": [],
+      "klaim": [],
+      "klaim_wajib": 0,
+      "klaim_lulus": 0,
+      "klaim_gagal": [],
+      "url_dikutip": [
+        "https://uir.ac.id/profil/",
+        "https://uir.ac.id/uir-semakin-mendunia-jumlah-pendaftar-calon-mahasiswa-internasional-tembus-466-orang/",
+        "https://uir.ac.id/uir-peringkat-pertama-di-lldikti-wilayah-x-yang-unggul-dalam-jumlah-dosen-mahasiswa-dan-guru-besar/"
+      ],
+      "url_sumber": [
+        "https://uir.ac.id/uir-semakin-mendunia-jumlah-pendaftar-calon-mahasiswa-internasional-tembus-466-orang/",
+        "https://uir.ac.id/profil/",
+        "https://uir.ac.id/uir-peringkat-pertama-di-lldikti-wilayah-x-yang-unggul-dalam-jumlah-dosen-mahasiswa-dan-guru-besar/"
+      ],
+      "sumber_teks_tersedia": true,
+      "alasan": [],
+      "benchmark": {
+        "label": "tambahan",
+        "berkas": "tambahan_tidak_tersedia.json",
+        "status": "berhasil",
+        "langkah": 6,
+        "input_tokens": 57113,
+        "output_tokens": 1657,
+        "total_tokens": 58770,
+        "jumlah_sumber": 3,
+        "url_sumber": [
+          "https://uir.ac.id/uir-semakin-mendunia-jumlah-pendaftar-calon-mahasiswa-internasional-tembus-466-orang/",
+          "https://uir.ac.id/profil/",
+          "https://uir.ac.id/uir-peringkat-pertama-di-lldikti-wilayah-x-yang-unggul-dalam-jumlah-dosen-mahasiswa-dan-guru-besar/"
+        ]
+      }
+    }
+  ]
+}

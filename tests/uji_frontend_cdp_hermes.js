@@ -205,15 +205,19 @@ async function kirimEnter(halaman, teks) {
     catat(
       'Inferensi live Hermes + DeepSeek terverifikasi',
       bukti.ok === true
-        && bukti.status === 'berhasil'
+        && ['berhasil', 'batas_langkah_tercapai'].includes(bukti.status)
         && bukti.agent_runtime === 'hermes'
         && rinci.agent === 'hermes'
         && String(rinci.model || '').includes('deepseek-v4.1-flash')
-        && String(rinci.status || '') === 'completed'
+        // Run yang berhenti karena batas langkah tetap menghasilkan jawaban
+        // sah dan bukti; status runtime-nya 'failed', bukan 'completed'.
+        && ['completed', 'failed'].includes(String(rinci.status || ''))
+        && (rinci.status === 'completed' || bukti.status === 'batas_langkah_tercapai')
         && Number(token.total_tokens || 0) > 0,
       JSON.stringify({
         model: rinci.model,
         status: rinci.status,
+        status_api: bukti.status,
         total_tokens: token.total_tokens,
         run_id: rinci.run_id,
       })

@@ -648,6 +648,63 @@ class UjiPerbaikanRegresiTerakhir(unittest.TestCase):
         self.assertIn(URL_B, akhir)
         self.assertNotIn(URL_A, akhir)
 
+    def test_sumber_mengenali_url_tanpa_skema(self):
+        jawaban = (
+            "Berdasarkan halaman resmi UIR (uir.ac.id/program-pendidikan/), "
+            "terdapat 34 program studi S1 dan 2 program profesi.\n\n"
+            "Sumber:\n- " + URL_B
+        )
+        rekam = [
+            {
+                "url": URL_B,
+                "judul": "Program Pendidikan",
+                "teks": TEKS_PRODI,
+                "sumber": "baca_cache",
+                "bagian": [TEKS_PRODI[:200]],
+            },
+        ]
+
+        with mock.patch.object(
+            modul, "_rekam_mendukung_jawaban", return_value=False
+        ):
+            dipakai = modul._sumber_dipakai(
+                jawaban, rekam, "Berapa program studi UIR?"
+            )
+
+        self.assertEqual(dipakai, [URL_B])
+
+    def test_sumber_tidak_mencocokkan_url_yang_lebih_panjang(self):
+        url_pimpinan = "https://uir.ac.id/profil/pimpinan-uir/"
+        jawaban = (
+            "Pimpinan UIR tercantum di (uir.ac.id/profil/pimpinan-uir/).\n\n"
+            "Sumber:\n- " + url_pimpinan
+        )
+        rekam = [
+            {
+                "url": URL_C,
+                "judul": "Profil",
+                "teks": "Halaman profil umum UIR.",
+                "sumber": "baca_cache",
+                "bagian": ["Halaman profil umum UIR."],
+            },
+            {
+                "url": url_pimpinan,
+                "judul": "Pimpinan UIR",
+                "teks": "Daftar pimpinan UIR.",
+                "sumber": "baca_cache",
+                "bagian": ["Daftar pimpinan UIR."],
+            },
+        ]
+
+        with mock.patch.object(
+            modul, "_rekam_mendukung_jawaban", return_value=False
+        ):
+            dipakai = modul._sumber_dipakai(
+                jawaban, rekam, "Siapa pimpinan UIR?"
+            )
+
+        self.assertEqual(dipakai, [url_pimpinan])
+
     def test_markup_tool_call_dibersihkan(self):
         mentah = (
             "Jawaban resmi.\n\n"

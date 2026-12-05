@@ -63,6 +63,9 @@ function jawabanChat(body, nomor) {
     pesan: '',
     sumber: [
       { url: 'javascript:alert(1)', judul: 'Sumber jahat' },
+      { url: 'http://tidak-aman.example/', judul: 'HTTP ditolak' },
+      { url: 'https://127.0.0.1/privat', judul: 'IP privat ditolak' },
+      { url: 'https://uir.ac.id.evil.example/palsu', judul: 'Lookalike ditolak' },
       { url: 'https://evil.example/', judul: 'Domain lain' },
       { url: 'https://uir.ac.id/profil/', judul: 'Profil UIR' },
     ],
@@ -432,8 +435,21 @@ async function bukaHalaman(browserPort, url, nama, opsi = {}) {
       })()
     `);
     catat('XSS tidak dieksekusi', aman.memuatLit && aman.gambar === 0 && aman.xss === 0, JSON.stringify({ gambar: aman.gambar, xss: aman.xss }));
-    const tautanValid = aman.tautan.filter((url) => url && url.startsWith('https://uir.ac.id/'));
-    catat('Hanya sumber uir.ac.id dirender', tautanValid.length === 1 && aman.tautan.length === 1, JSON.stringify(aman.tautan));
+    // Open Web Research: sumber publik HTTPS aman boleh tampil (bukan hanya
+    // uir.ac.id). Yang wajib ditolak: skema berbahaya, HTTP, IP privat, dan
+    // lookalike domain UIR.
+    const tautanAman = aman.tautan.filter((url) => url && /^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,}\//i.test(url));
+    const adaLookalike = aman.tautan.some((url) => String(url).includes('uir.ac.id.'));
+    const adaIpPrivat = aman.tautan.some((url) => /^https:\/\/\d{1,3}(?:\.\d{1,3}){3}/.test(String(url)));
+    const adaHttp = aman.tautan.some((url) => String(url).startsWith('http://'));
+    catat(
+      'Sumber publik aman dirender, skema/domain berbahaya ditolak',
+      tautanAman.length === 2
+        && aman.tautan.includes('https://uir.ac.id/profil/')
+        && aman.tautan.includes('https://evil.example/')
+        && !adaLookalike && !adaIpPrivat && !adaHttp,
+      JSON.stringify(aman.tautan)
+    );
     catat('Detail performansi tampil', aman.perf, String(aman.perf));
 
     await halaman.evaluasi(`

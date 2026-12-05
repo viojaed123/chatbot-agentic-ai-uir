@@ -29,7 +29,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import hermes_runtime, model_client, telemetri
 from app.orchestrator import Orkestrator
-from tools.cari_uir import _validasi_url
+from tools import web_access
 from web.akun import AkunStore, NAMA_COOKIE, UMUR_SESI_HARI
 from web.helpers import cek_model as cek_ollama, sumber_terverifikasi
 
@@ -182,7 +182,7 @@ def _judul_sumber(orkestrator):
     for rekam in bukti:
         if not isinstance(rekam, dict):
             continue
-        url = _validasi_url(rekam.get("url"))
+        url = web_access.validasi_url_publik(rekam.get("url"))
         judul = rekam.get("judul")
         if url and isinstance(judul, str) and judul.strip():
             peta[url] = judul.strip()[:MAX_JUDUL]
@@ -203,8 +203,8 @@ def _status_sumber_api(hasil):
             kunci: detail.get(kunci)
             for kunci in (
                 "retrieved", "read", "evidence", "used", "cited",
-                "judul", "jenis", "tanggal", "http", "panjang_teks",
-                "skor", "alasan",
+                "judul", "domain", "jenis", "tanggal", "hash_konten",
+                "http", "panjang_teks", "skor", "alasan", "diwarisi",
             )
             if kunci in detail
         }
@@ -253,9 +253,41 @@ def _sumber_api(hasil, orkestrator):
         item = {"url": url, "judul": judul.get(url, "")}
         detail = status.get(url)
         if detail:
+            if not item["judul"] and isinstance(detail.get("judul"), str):
+                item["judul"] = detail["judul"].strip()[:MAX_JUDUL]
             item["status"] = detail
         keluaran.append(item)
 
+    return keluaran
+
+
+def _kandidat_api(hasil):
+    """Kandidat pencarian dipisahkan dari sumber terverifikasi.
+
+    Kandidat belum dibaca, jadi tidak boleh dipakai sebagai sitasi. Field ini
+    hanya membantu audit/eksplorasi dan tidak dimasukkan ke daftar ``sumber``.
+    """
+    nilai = hasil.get("sumber_kandidat")
+    if not isinstance(nilai, list):
+        return []
+
+    status = _status_sumber_api(hasil)
+    keluaran = []
+    for url in nilai:
+        alamat = web_access.validasi_url_publik(url)
+        if not alamat or alamat in keluaran:
+            continue
+        detail = status.get(alamat) or {}
+        if detail.get("read") or detail.get("cited"):
+            continue
+        item = {
+            "url": alamat,
+            "judul": detail.get("judul") if isinstance(detail.get("judul"), str) else "",
+            "domain": detail.get("domain") or web_access.domain_dari_url(alamat),
+            "jenis": detail.get("jenis") or web_access.jenis_sumber(alamat),
+            "status": "kandidat",
+        }
+        keluaran.append(item)
     return keluaran
 
 
@@ -631,6 +663,7 @@ def create_app(
             trace_id = telemetri.aktif()["trace_id"] if telemetri.aktif() else ""
             waktu = _waktu()
             sumber = _sumber_api(hasil, sesi.orkestrator)
+            kandidat = _kandidat_api(hasil)
             performansi = telemetri.selesai()
 
             _simpan_riwayat(
@@ -657,6 +690,7 @@ def create_app(
                 session_id=session_id,
                 jawaban=str(jawaban) if isinstance(jawaban, str) else "",
                 sumber=sumber,
+                kandidat=kandidat,
                 status_sumber=status_sumber,
                 langkah=langkah,
                 waktu=waktu,

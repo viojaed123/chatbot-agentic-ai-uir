@@ -37,7 +37,7 @@ from app.ollama_client import (
     ResponsTidakValid,
 )
 from app.orchestrator import Orkestrator
-from tools.cari_uir import _validasi_url
+from tools import web_access
 
 LOGGER = logging.getLogger(__name__)
 
@@ -195,7 +195,7 @@ def sumber_terverifikasi(hasil):
     for url in kandidat:
         if not isinstance(url, str):
             continue
-        alamat = _validasi_url(url)
+        alamat = web_access.validasi_url_publik(url)
         if alamat and alamat not in keluaran:
             keluaran.append(alamat)
     return keluaran

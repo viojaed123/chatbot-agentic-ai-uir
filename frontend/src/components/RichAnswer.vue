@@ -47,7 +47,8 @@ const sourceItems = computed(() => props.sources
       href: url.href,
       title: typeof item.judul === 'string' && item.judul.trim()
         ? item.judul.trim()
-        : 'Halaman UIR',
+        : 'Sumber',
+      host: url.hostname,
       path: `${url.pathname}${url.search}`,
       badge: failed.value ? 'Ditemukan' : 'Terverifikasi',
     };
@@ -176,7 +177,7 @@ async function salin() {
             </span>
             <span class="flex items-center gap-gutter-xs font-mono text-mono-sm text-light-on-surface-variant">
               <AppIcon name="link" :size="13" />
-              <span class="truncate">uir.ac.id{{ item.path }}</span>
+              <span class="truncate">{{ item.host }}{{ item.path }}</span>
             </span>
           </a>
         </li>

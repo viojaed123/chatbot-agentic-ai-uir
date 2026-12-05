@@ -14,8 +14,8 @@ import urllib.error
 import urllib.request
 from unittest import mock
 
-from tools import cari_uir
 from tools import ambil_halaman as modul
+from tools import web_access
 
 
 URL = "https://uir.ac.id/informasi/beasiswa/"
@@ -190,11 +190,19 @@ class UjiAmbilHalaman(unittest.TestCase):
     # ------------------------------------------------------------------
     # 9-12. Validasi URL ditolak
     # ------------------------------------------------------------------
-    def test_domain_luar_ditolak(self):
-        hasil = modul.ambil_halaman("https://evil.example/halaman/")
-        self.assertEqual(hasil["status"], "validasi_gagal")
-        self.assertFalse(hasil["ok"])
-        self.assertEqual(hasil["teks"], "")
+    def test_domain_luar_tidak_aman_ditolak(self):
+        for url in (
+            "http://evil.example/halaman/",
+            "https://localhost/halaman/",
+            "https://127.0.0.1/halaman/",
+            "https://[::1]/halaman/",
+            "https://169.254.169.254/latest/meta-data/",
+        ):
+            with self.subTest(url=url):
+                hasil = modul.ambil_halaman(url)
+                self.assertEqual(hasil["status"], "validasi_gagal", url)
+                self.assertFalse(hasil["ok"])
+                self.assertEqual(hasil["teks"], "")
         self.http_mock.assert_not_called()
 
     def test_http_ditolak(self):
@@ -202,15 +210,27 @@ class UjiAmbilHalaman(unittest.TestCase):
         self.assertEqual(hasil["status"], "validasi_gagal")
         self.http_mock.assert_not_called()
 
-    def test_subdomain_ditolak(self):
+    def test_host_lookalike_ditolak(self):
+        for url in (
+            "https://uir.ac.id.evil.example/halaman/",
+            "https://eviluir.ac.id/halaman/",
+            "https://uir.ac.id@evil.example/halaman/",
+        ):
+            with self.subTest(url=url):
+                hasil = modul.ambil_halaman(url)
+                self.assertEqual(hasil["status"], "validasi_gagal", url)
+        self.http_mock.assert_not_called()
+
+    def test_subdomain_uir_diterima(self):
         for url in (
             "https://www.uir.ac.id/halaman/",
             "https://mahasiswa.uir.ac.id/halaman/",
-            "https://uir.ac.id.evil.example/halaman/",
+            "https://purse.uir.ac.id/halaman/",
         ):
-            hasil = modul.ambil_halaman(url)
-            self.assertEqual(hasil["status"], "validasi_gagal", url)
-        self.http_mock.assert_not_called()
+            with self.subTest(url=url):
+                hasil = self._ambil(url)
+                self.assertEqual(hasil["status"], "berhasil", url)
+                self.assertEqual(hasil["domain"], url.split("//", 1)[1].split("/", 1)[0])
 
     def test_port_tidak_diizinkan_ditolak(self):
         hasil = modul.ambil_halaman("https://uir.ac.id:8443/halaman/")
@@ -408,104 +428,181 @@ class UjiAmbilHalaman(unittest.TestCase):
         self.assertFalse(hasil["ok"])
 
 
-class UjiRedirectAmbilHalaman(unittest.TestCase):
-    """Uji redirect memakai _http_get dan _RedirectAman asli dari Tool 1."""
+class UjiRedirectAksesWeb(unittest.TestCase):
+    """Uji redirect pada pengambil web aman, termasuk tujuan eksternal."""
+
+    IP_AMAN = "93.184.216.34"
 
     def setUp(self):
         self.panggil = []
-        patcher_cache = mock.patch.object(cari_uir, "_ROBOTS_CACHE", None)
-        patcher_penjaga = mock.patch.object(cari_uir, "_ROBOTS_SEDANG_DIAMBIL", False)
-        patcher_cache.start()
-        patcher_penjaga.start()
-        self.addCleanup(patcher_cache.stop)
-        self.addCleanup(patcher_penjaga.stop)
+        web_access.reset_robots_cache()
+        self.addCleanup(web_access.reset_robots_cache)
 
-    def _pasang(self, peta):
-        def _buka(_handler, http_class, req, **kwargs):
-            url = req.full_url
-            self.panggil.append(url)
-            for kunci, nilai in peta.items():
-                if kunci in url:
-                    if isinstance(nilai, Exception):
-                        raise nilai
-                    if isinstance(nilai, dict) and "lokasi" in nilai:
-                        return _ResponsHTTP(
-                            kode=nilai.get("status", 302), lokasi=nilai["lokasi"]
-                        )
-                    return _ResponsHTTP(isi=nilai)
-            raise AssertionError("URL tidak terduga dalam pengujian: " + url)
+    def _ambil(self, url, peta):
+        def _permintaan(alamat, ip, **kwargs):
+            self.panggil.append(alamat)
+            nilai = peta.get(alamat)
+            if nilai is None:
+                raise AssertionError("URL tidak terduga dalam pengujian: " + alamat)
+            if isinstance(nilai, Exception):
+                raise nilai
+            kode, header, isi = nilai
+            return kode, header, isi
 
-        opener = urllib.request.build_opener(
-            urllib.request.ProxyHandler({}), cari_uir._RedirectAman()
-        )
-        return (
-            mock.patch.object(cari_uir, "_OPENER", opener),
-            mock.patch.object(
-                urllib.request.AbstractHTTPHandler, "do_open", new=_buka
-            ),
-        )
+        with mock.patch.object(web_access, "cek_robots", return_value=None), \
+                mock.patch.object(web_access, "resolve_aman", return_value=[self.IP_AMAN]), \
+                mock.patch.object(web_access, "_permintaan_http", side_effect=_permintaan):
+            return web_access.ambil_url(url)
 
-    # ------------------------------------------------------------------
-    # 14. Redirect ke domain luar ditolak
-    # ------------------------------------------------------------------
-    def test_redirect_eksternal_ditolak(self):
-        url = "https://uir.ac.id/halaman-redirect/"
-        peta = {
-            "robots.txt": ROBOTS_IZINKAN,
-            "halaman-redirect/": {
-                "status": 302, "lokasi": "https://evil.example/collect",
-            },
-        }
-        patch_opener, patch_do = self._pasang(peta)
-        with patch_opener, patch_do:
-            hasil = modul.ambil_halaman(url)
-
-        self.assertEqual(hasil["status"], "situs_tidak_tersedia")
-        self.assertEqual(hasil["teks"], "")
-        self.assertFalse(any("evil.example" in alamat for alamat in self.panggil))
-
-    # ------------------------------------------------------------------
-    # 15. Redirect ke HTTP ditolak
-    # ------------------------------------------------------------------
-    def test_redirect_http_ditolak(self):
-        url = "https://uir.ac.id/halaman-redirect/"
-        peta = {
-            "robots.txt": ROBOTS_IZINKAN,
-            "halaman-redirect/": {
-                "status": 301,
-                "lokasi": "http://uir.ac.id/halaman-tujuan/",
-            },
-        }
-        patch_opener, patch_do = self._pasang(peta)
-        with patch_opener, patch_do:
-            hasil = modul.ambil_halaman(url)
-
-        self.assertEqual(hasil["status"], "situs_tidak_tersedia")
-        self.assertFalse(any(a.startswith("http://") for a in self.panggil))
-
-    # ------------------------------------------------------------------
-    # Tambahan: redirect internal aman tetap diikuti
-    # ------------------------------------------------------------------
     def test_redirect_internal_aman_diikuti(self):
-        peta = {
-            "robots.txt": ROBOTS_IZINKAN,
-            "/halaman-awal/": {
-                "status": 302,
-                "lokasi": "https://uir.ac.id/halaman-tujuan/",
-            },
-            "/halaman-tujuan/": (
-                "<html><head><title>Tujuan Aman</title></head><body>"
-                "<article><p>Isi halaman tujuan.</p></article></body></html>"
+        awal = "https://uir.ac.id/halaman-awal/"
+        tujuan = "https://uir.ac.id/halaman-tujuan/"
+        hasil = self._ambil(awal, {
+            awal: (302, {"location": tujuan}, b""),
+            tujuan: (
+                200,
+                {"content-type": "text/html"},
+                b"<html><head><title>Tujuan Aman</title></head>"
+                b"<body><p>Isi halaman tujuan.</p></body></html>",
             ),
-        }
-        patch_opener, patch_do = self._pasang(peta)
-        with patch_opener, patch_do:
-            hasil = modul.ambil_halaman("https://uir.ac.id/halaman-awal/")
+        })
 
-        self.assertEqual(hasil["status"], "berhasil")
-        self.assertEqual(hasil["judul"], "Tujuan Aman")
-        self.assertEqual(hasil["teks"], "Isi halaman tujuan.")
-        self.assertTrue(any("/halaman-tujuan/" in a for a in self.panggil))
+        self.assertTrue(hasil.ok)
+        self.assertEqual(hasil.url_akhir, tujuan)
+        self.assertEqual(hasil.redirect, 1)
+        self.assertIn(tujuan, self.panggil)
+
+    def test_redirect_eksternal_aman_diikuti(self):
+        awal = "https://uir.ac.id/halaman-awal/"
+        tujuan = "https://example.com/tujuan/"
+        hasil = self._ambil(awal, {
+            awal: (301, {"location": tujuan}, b""),
+            tujuan: (200, {"content-type": "text/html"}, b"<html>ok</html>"),
+        })
+
+        self.assertTrue(hasil.ok)
+        self.assertEqual(hasil.url_akhir, tujuan)
+        self.assertEqual(hasil.redirect, 1)
+
+    def test_redirect_http_ditolak(self):
+        awal = "https://uir.ac.id/halaman-awal/"
+        with self.assertRaises(web_access.AksesWebDitolak) as konteks:
+            self._ambil(awal, {
+                awal: (
+                    301,
+                    {"location": "http://uir.ac.id/halaman-tujuan/"},
+                    b"",
+                ),
+            })
+
+        self.assertEqual(konteks.exception.status, web_access.STATUS_VALIDASI_GAGAL)
+        self.assertEqual(self.panggil, [awal])
+
+    def test_redirect_ke_ip_privat_ditolak(self):
+        awal = "https://uir.ac.id/halaman-awal/"
+        with self.assertRaises(web_access.AksesWebDitolak) as konteks:
+            self._ambil(awal, {
+                awal: (
+                    302,
+                    {"location": "https://127.0.0.1/admin"},
+                    b"",
+                ),
+            })
+
+        self.assertEqual(konteks.exception.status, web_access.STATUS_VALIDASI_GAGAL)
+        self.assertEqual(self.panggil, [awal])
+
+    def test_redirect_berlebihan_ditolak(self):
+        awal = "https://uir.ac.id/awal/"
+        peta = {awal: (302, {"location": "https://uir.ac.id/halaman-0/"}, b"")}
+        for nomor in range(web_access.MAX_REDIRECT + 2):
+            sekarang = "https://uir.ac.id/halaman-%d/" % nomor
+            berikut = "https://uir.ac.id/halaman-%d/" % (nomor + 1)
+            peta[sekarang] = (302, {"location": berikut}, b"")
+
+        with self.assertRaises(web_access.AksesWebDitolak) as konteks:
+            self._ambil(awal, peta)
+
+        self.assertEqual(
+            konteks.exception.status, web_access.STATUS_REDIRECT_BERLEBIHAN
+        )
+
+
+class UjiEkstraksiTabel(unittest.TestCase):
+    """Tabel harus utuh: header dan pasangan nama/jabatan tidak dipisah."""
+
+    def setUp(self):
+        self.konten = b""
+        patcher_http = mock.patch.object(modul, "_http_get")
+        patcher_robots = mock.patch.object(modul, "_cek_robots")
+        self.http_mock = patcher_http.start()
+        self.robots_mock = patcher_robots.start()
+        self.addCleanup(patcher_http.stop)
+        self.addCleanup(patcher_robots.stop)
+
+        def _http(url):
+            isi = self.konten
+            return isi.encode("utf-8") if isinstance(isi, str) else isi
+
+        self.http_mock.side_effect = _http
+        self.robots_mock.side_effect = lambda url: None
+
+    HTML_TABEL = (
+        "<html><head><title>Pimpinan UIR</title></head><body>"
+        "<main><h1>Pimpinan Universitas Islam Riau</h1>"
+        "<p>Berikut daftar pimpinan periode 2024-2028.</p>"
+        "<table><caption>Pimpinan UIR</caption>"
+        "<thead><tr><th>No</th><th>Nama</th><th>Jabatan</th></tr></thead>"
+        "<tbody>"
+        "<tr><td>1</td><td>Prof. Dr. H. Syafrinaldi</td><td>Rektor</td></tr>"
+        "<tr><td>2</td><td>Dr. H. Firdaus</td><td>Wakil Rektor I</td></tr>"
+        "<tr><td>3</td><td>Dr. Hj. Siti Aminah</td><td>Wakil Rektor II</td></tr>"
+        "</tbody></table>"
+        "<p>Demikian daftar pimpinan.</p>"
+        "</main></body></html>"
+    )
+
+    def test_tabel_diekstrak_sebagai_bagian_tersendiri(self):
+        self.konten = self.HTML_TABEL
+        hasil = modul.ambil_halaman(URL)
+
+        tabel = hasil["tabel"]
+        self.assertEqual(len(tabel), 1)
+        self.assertEqual(tabel[0]["header"], ["No", "Nama", "Jabatan"])
+        self.assertEqual(tabel[0]["jumlah_baris"], 3)
+        self.assertEqual(tabel[0]["jumlah_kolom"], 3)
+        self.assertTrue(tabel[0]["header_dari_th"])
+
+        bagian_tabel = [x for x in hasil["bagian"] if x.get("jenis") == "tabel"]
+        self.assertEqual(len(bagian_tabel), 1)
+        isi = bagian_tabel[0]["teks"]
+        self.assertIn("| No | Nama | Jabatan |", isi)
+        self.assertIn("| 1 | Prof. Dr. H. Syafrinaldi | Rektor |", isi)
+        self.assertIn("| 2 | Dr. H. Firdaus | Wakil Rektor I |", isi)
+        self.assertIn("| 3 | Dr. Hj. Siti Aminah | Wakil Rektor II |", isi)
+
+    def test_tabel_tidak_menempel_pada_paragraf(self):
+        self.konten = self.HTML_TABEL
+        hasil = modul.ambil_halaman(URL)
+
+        for item in hasil["bagian"]:
+            if item.get("jenis") == "tabel":
+                self.assertNotIn("Berikut daftar", item["teks"])
+                self.assertNotIn("Demikian daftar", item["teks"])
+            else:
+                self.assertNotIn("| No | Nama |", item["teks"])
+
+    def test_tabel_tanpa_th_tetap_menyimpan_baris_pertama(self):
+        self.konten = (
+            "<html><head><title>Daftar</title></head><body><main>"
+            "<table><tr><td>Nama</td><td>Jabatan</td></tr>"
+            "<tr><td>Rektor</td><td>Prof. A</td></tr></table>"
+            "</main></body></html>"
+        )
+        hasil = modul.ambil_halaman(URL)
+        self.assertEqual(hasil["tabel"][0]["header"], ["Nama", "Jabatan"])
+        self.assertFalse(hasil["tabel"][0]["header_dari_th"])
+        self.assertEqual(hasil["tabel"][0]["jumlah_baris"], 1)
 
 
 if __name__ == "__main__":

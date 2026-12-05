@@ -24,7 +24,7 @@ import urllib.request
 
 from app import telemetri
 from app.system_prompt import SYSTEM_PROMPT
-from tools.cari_uir import _validasi_url
+from tools import web_access
 
 LOGGER = logging.getLogger(__name__)
 
@@ -44,7 +44,9 @@ HERMES_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-v4.1-flash:free")
 HERMES_PROVIDER = "custom"
 
 _STATUS_AKIR = {"completed", "failed", "cancelled", "interrupted", "unknown"}
-_URL_RE = re.compile("https://uir\\.ac\\.id/[^\\s\"'<>)\\},\\\\]+", re.IGNORECASE)
+_URL_RE = re.compile(r"https://[^\s\"'<>)\},\\]+", re.IGNORECASE)
+_TOOL_BACA = frozenset({"ambil_halaman", "baca_cache", "verifikasi_sumber"})
+_TOOL_CARI = frozenset({"cari_uir", "cari_web"})
 
 # Bukti model live harus dapat dibaca oleh instance lain (termasuk instance
 # HermesRuntime() yang dibuat module-level health() untuk GET /api/health).
@@ -313,8 +315,10 @@ class HermesRuntime:
                 if nama in _STATUS_AKIR or nama in (
                     "run.completed", "run.failed", "run.cancelled", "run.interrupted"
                 ):
-                    return True
-        return False
+                    # Kembalikan payload terminal: ia memuat ``turn_exit_reason``
+                    # yang tidak tersedia pada GET status (mis. batas langkah).
+                    return peristiwa
+        return None
 
     def _tunggu_run(self, run_id, session_hermes=None):
         mulai = time.monotonic()
@@ -325,11 +329,19 @@ class HermesRuntime:
             try:
                 telemetri.tambah("sse")
                 with telemetri.ukur("tunggu_sse"):
-                    selesai = self._tunggu_sse(run_id, session_hermes)
-                if selesai:
+                    terminal = self._tunggu_sse(run_id, session_hermes)
+                if terminal:
                     with telemetri.ukur("status_akhir"):
                         status = self._permintaan(jalur)
                     if isinstance(status, dict):
+                        # Lengkapi status dengan alasan terminal dari SSE,
+                        # karena GET status tidak selalu menyertakannya.
+                        if isinstance(terminal, dict):
+                            for kunci in (
+                                "turn_exit_reason", "failure_reason", "error",
+                            ):
+                                if terminal.get(kunci) and not status.get(kunci):
+                                    status[kunci] = terminal[kunci]
                         telemetri.tandai("hermes_polling_selesai")
                         return status
             except (HermesError, OSError, TimeoutError, ValueError) as exc:
@@ -358,7 +370,7 @@ class HermesRuntime:
             keluaran = []
         if isinstance(objek, str):
             for cocok in _URL_RE.findall(objek):
-                url = _validasi_url(cocok.rstrip(".,;\\"))
+                url = web_access.validasi_url_publik(cocok.rstrip(".,;:!?\\"))
                 if url and url not in keluaran:
                     keluaran.append(url)
         elif isinstance(objek, dict):
@@ -369,12 +381,62 @@ class HermesRuntime:
                 self._kumpulkan_url(nilai, keluaran)
         return keluaran
 
+    @staticmethod
+    def _urai_json(isi):
+        """Urai isi tool JSON, termasuk pembungkus MCP milik Hermes.
+
+        Hermes membungkus hasil tool MCP sebagai teks
+        ``<untrusted_tool_result ...>`` yang berisi
+        ``{"result": "<json string>", "structuredContent": {...}}``. Bila
+        pembungkus itu tidak dibuka, field ``ok``/``status``/``sumber`` tidak
+        terlihat dan halaman yang benar-benar dibaca salah dianggap kandidat.
+        Pembungkus dibuka maksimal tiga lapis agar tidak ada loop tak terbatas.
+        """
+        if not isinstance(isi, str):
+            return None
+        teks = isi.strip()
+        awal = teks.find("{")
+        akhir = teks.rfind("}")
+        if awal < 0 or akhir <= awal:
+            return None
+        try:
+            data = json.loads(teks[awal:akhir + 1])
+        except (ValueError, TypeError):
+            return None
+
+        for _ in range(3):
+            if not isinstance(data, dict):
+                return None
+            dalam = data.get("structuredContent")
+            if isinstance(dalam, dict):
+                data = dalam
+                continue
+            hasil = data.get("result")
+            if isinstance(hasil, str) and hasil.strip().startswith("{"):
+                try:
+                    lanjutan = json.loads(hasil)
+                except (ValueError, TypeError):
+                    break
+                if isinstance(lanjutan, dict):
+                    data = lanjutan
+                    continue
+            break
+        return data if isinstance(data, dict) else None
+
     def _tool_dan_sumber(self, session_hermes, sejak=None):
         """Ambil keluaran tool UIR dari sesi Hermes untuk verifikasi sitasi.
 
-        Hanya pesan ``role=tool`` dari ``mcp__uir__*`` yang dihitung. URL juga
-        diambil hanya dari pesan tersebut, sehingga sitasi tidak bisa muncul
-        dari teks yang dibuat model tanpa melalui tool.
+        Hanya pesan ``role=tool`` dari ``mcp__uir__*`` yang dihitung.
+        Perbedaan penting:
+
+        * ``cari_uir``/``cari_web`` menghasilkan KANDIDAT (belum dibaca);
+        * ``ambil_halaman``/``baca_cache``/``verifikasi_sumber`` menghasilkan
+          halaman TERBACA yang boleh menjadi sitasi.
+
+        Returns
+        -------
+        tuple
+            ``(jumlah_tool, url_terbaca, url_kandidat, info_url)``.
         """
         telemetri.tandai("hermes_transkrip_mulai")
         try:
@@ -385,7 +447,7 @@ class HermesRuntime:
                 )
         except HermesError:
             telemetri.tandai("hermes_transkrip_selesai")
-            return 0, []
+            return 0, [], [], {}
 
         daftar = None
         if isinstance(pesan, dict):
@@ -396,7 +458,10 @@ class HermesRuntime:
             daftar = pesan if isinstance(pesan, list) else []
 
         jumlah_tool = 0
-        url_tool = []
+        url_terbaca = []
+        url_kandidat = []
+        info_url = {}
+
         for item in daftar:
             if not isinstance(item, dict):
                 continue
@@ -414,11 +479,206 @@ class HermesRuntime:
                 except (TypeError, ValueError):
                     pass
             jumlah_tool += 1
-            for url in self._kumpulkan_url(isi):
-                if url not in url_tool:
-                    url_tool.append(url)
+
+            pendek = nama.rsplit("__", 1)[-1] if "__" in nama else nama
+            if not pendek and "source=\"mcp__uir__" in str(isi):
+                cocok = re.search(r"mcp__uir__([a-zA-Z_]+)", str(isi))
+                pendek = cocok.group(1) if cocok else ""
+            data = self._urai_json(isi)
+
+            # Metadata publik dari hasil tool (judul/jenis/tanggal), bila ada.
+            if isinstance(data, dict):
+                url_meta = web_access.validasi_url_publik(data.get("url"))
+                if url_meta:
+                    info_url[url_meta] = {
+                        "judul": data.get("judul") or "",
+                        "jenis": data.get("jenis") or "",
+                        "tanggal": data.get("tanggal") or "",
+                        "domain": data.get("domain") or web_access.domain_dari_url(url_meta),
+                        "hash_konten": data.get("hash_konten") or "",
+                    }
+                if pendek == "verifikasi_sumber":
+                    for sumber in data.get("sumber") or []:
+                        if not isinstance(sumber, dict):
+                            continue
+                        url_sumber = web_access.validasi_url_publik(sumber.get("url"))
+                        if not url_sumber:
+                            continue
+                        if url_sumber not in url_terbaca:
+                            url_terbaca.append(url_sumber)
+                        info_url[url_sumber] = {
+                            "judul": sumber.get("judul") or "",
+                            "jenis": sumber.get("jenis") or "",
+                            "tanggal": sumber.get("tanggal") or "",
+                            "domain": sumber.get("domain") or web_access.domain_dari_url(url_sumber),
+                            "hash_konten": sumber.get("hash_konten") or "",
+                        }
+                    continue
+
+            daftar_url = self._kumpulkan_url(isi)
+
+            # ambil_halaman/baca_cache mengembalikan ``url`` kanonis (hasil
+            # akhir setelah redirect) dan ``url_diminta``. Hanya URL kanonis
+            # yang benar-benar dibaca; URL yang dialihkan tetap kandidat agar
+            # tidak dikutip sebagai halaman yang isinya tidak pernah dibaca.
+            if isinstance(data, dict) and pendek in ("ambil_halaman", "baca_cache"):
+                url_kanonis = web_access.validasi_url_publik(data.get("url"))
+                if not url_kanonis and daftar_url:
+                    url_kanonis = daftar_url[0]
+                terbaca = True
+                if pendek == "baca_cache":
+                    terbaca = str(data.get("status") or "") == "ditemukan"
+                elif data.get("ok") is not True:
+                    terbaca = False
+                if terbaca and url_kanonis:
+                    if url_kanonis not in url_terbaca:
+                        url_terbaca.append(url_kanonis)
+                for url in daftar_url:
+                    if terbaca and url == url_kanonis:
+                        continue
+                    if url not in url_kandidat:
+                        url_kandidat.append(url)
+                continue
+
+            for url in daftar_url:
+                if pendek in _TOOL_BACA:
+                    # Tanpa JSON yang dapat diurai, perlakukan konservatif
+                    # sebagai terbaca (perilaku lama).
+                    if url not in url_terbaca:
+                        url_terbaca.append(url)
+                elif pendek in _TOOL_CARI:
+                    if url not in url_kandidat:
+                        url_kandidat.append(url)
+                else:
+                    # Tool tak dikenal: jangan jadikan bukti otomatis.
+                    if url not in url_kandidat:
+                        url_kandidat.append(url)
+
+        # URL yang sudah terbaca tidak perlu tampil sebagai kandidat.
+        url_kandidat = [u for u in url_kandidat if u not in url_terbaca]
         telemetri.tandai("hermes_transkrip_selesai")
-        return jumlah_tool, url_tool
+        return jumlah_tool, url_terbaca, url_kandidat, info_url
+
+    def _sumber_warisan(self, session_hermes, url_terbaca, info_url):
+        """Sumber giliran sebelumnya, khusus bila giliran ini tidak membaca apa pun.
+
+        Pertanyaan lanjutan seperti "siapa saja wakil rektornya?" sering
+        dijawab langsung dari konteks percakapan tanpa memanggil tool. Jawaban
+        seperti itu tetap faktual dan harus menyertakan tautan sumber. Halaman
+        yang sudah dibaca pada giliran sebelumnya dalam sesi yang sama dipakai
+        kembali dan ditandai sebagai warisan, bukan pembacaan baru.
+        """
+        if url_terbaca:
+            return url_terbaca, info_url, False
+
+        _, url_lama, _, info_lama = self._tool_dan_sumber(session_hermes)
+        if not url_lama:
+            return url_terbaca, info_url, False
+
+        gabungan = dict(info_lama or {})
+        gabungan.update(info_url or {})
+        return list(url_lama), gabungan, True
+
+    def _bangun_status_sumber(
+        self, jawaban, url_terbaca, url_kandidat, info_url, warisan=False
+    ):
+        """Susun status per URL; hanya halaman terbaca yang boleh jadi sitasi."""
+        if warisan:
+            # Pertanyaan lanjutan boleh memakai halaman yang sudah dibaca pada
+            # giliran sebelumnya. Sumbernya tetap nyata (bukan karangan), tetapi
+            # ditandai ``diwarisi`` agar audit tidak menyamakannya dengan
+            # pembacaan baru pada giliran ini.
+            url_jawaban = list(url_terbaca)
+        else:
+            url_jawaban = [
+                url for url in self._kumpulkan_url(jawaban) if url in url_terbaca
+            ]
+
+        # Model kadang menulis URL tanpa skema. Cocokkan host+path agar halaman
+        # yang benar-benar terbaca tetap dihitung tanpa melonggarkan validasi.
+        for url in url_terbaca:
+            if url in url_jawaban:
+                continue
+            target = re.sub(r"^https?://", "", url, flags=re.I)
+            target = re.sub(r"^www\.", "", target, flags=re.I).rstrip("/")
+            if target and re.search(
+                r"(?:https?://)?(?:www\.)?" + re.escape(target) + r"/?(?![\w\-/%])",
+                str(jawaban or ""),
+                re.I,
+            ):
+                url_jawaban.append(url)
+
+        status_sumber = {}
+        for url in url_terbaca:
+            detail = {
+                "retrieved": True,
+                "read": True,
+                "evidence": True,
+                "used": True,
+                "cited": url in url_jawaban,
+                "alasan": ["dibaca oleh tool Hermes Agent"],
+            }
+            if warisan:
+                detail["diwarisi"] = True
+                detail["alasan"] = [
+                    "dibaca pada giliran sebelumnya dalam sesi yang sama"
+                ]
+            detail.update({
+                kunci: nilai for kunci, nilai in (info_url.get(url) or {}).items()
+                if nilai
+            })
+            status_sumber[url] = detail
+
+        for url in url_kandidat:
+            if url in status_sumber:
+                continue
+            detail = {
+                "retrieved": True,
+                "read": False,
+                "evidence": False,
+                "used": False,
+                "cited": False,
+                "alasan": ["kandidat pencarian; belum dibaca"],
+            }
+            detail.update({
+                kunci: nilai for kunci, nilai in (info_url.get(url) or {}).items()
+                if nilai
+            })
+            status_sumber[url] = detail
+        return url_jawaban, status_sumber
+
+    @staticmethod
+    def _garis_sumber(nilai):
+        """Apakah baris ini pembuka bagian Sumber (termasuk Markdown)?"""
+        bersih = re.sub(r"^[\s*_#>\-]+", "", str(nilai or "").strip())
+        return bool(
+            re.match(r"^sumber(?:\s+berdasarkan bagian)?\s*:", bersih, re.I)
+        )
+
+    def _rapikan_sumber_jawaban(self, jawaban, url_jawaban, info_url):
+        """Tulis ulang bagian Sumber hanya dari URL yang benar-benar terbaca."""
+        teks = str(jawaban or "").rstrip()
+        if not teks:
+            return teks
+
+        baris = teks.splitlines()
+        for indeks, nilai in enumerate(baris):
+            if self._garis_sumber(nilai):
+                baris = baris[:indeks]
+                break
+        isi = "\n".join(baris).rstrip()
+
+        if not url_jawaban:
+            return (
+                isi + "\n\nCatatan: jawaban ini tidak merujuk halaman resmi "
+                "UIR yang terbaca, sehingga belum dapat diverifikasi."
+            )
+
+        sumber = []
+        for url in url_jawaban:
+            judul = str(((info_url or {}).get(url) or {}).get("judul") or "").strip()
+            sumber.append("- " + url + ((" — " + judul) if judul else ""))
+        return isi + "\n\nSumber:\n" + "\n".join(sumber)
 
     def tanya(self, pertanyaan, session_id):
         """Jalankan satu giliran percakapan sepenuhnya di Hermes Agent."""
@@ -472,15 +732,60 @@ class HermesRuntime:
 
         if keadaan != "completed":
             teks_status = json.dumps(status, ensure_ascii=False).lower()
-            if (
+            batas_langkah = (
                 "iteration_budget" in teks_status
                 or "iteration budget" in teks_status
                 or "maximum iterations" in teks_status
+                or "max_iterations" in teks_status
                 or keadaan == "cancelled"
-            ):
-                status_kode = "batas_langkah_tercapai"
-            else:
-                status_kode = "penyedia_tidak_tersedia"
+            )
+            keluaran = status.get("output")
+            jawaban_sebagian = keluaran.strip() if isinstance(keluaran, str) else ""
+
+            # Hermes menandai run "failed" ketika anggaran langkah habis,
+            # padahal jawaban akhir sudah dihasilkan dan bukti halaman sudah
+            # terbaca. Jangan buang jawaban yang sah: kembalikan sebagai
+            # batas langkah dengan sitasi terverifikasi, agar pengguna tetap
+            # mendapat jawaban jujur dan tidak kehilangan bukti.
+            if batas_langkah and jawaban_sebagian and _model_cocok(model_aktual):
+                self.model_terverifikasi = str(model_aktual)
+                _catat_model_terverifikasi(model_aktual, penyedia_aktual)
+                jumlah_tool, url_terbaca, url_kandidat, info_url = (
+                    self._tool_dan_sumber(session_hermes, status.get("created_at"))
+                )
+                url_terbaca, info_url, warisan = self._sumber_warisan(
+                    session_hermes, url_terbaca, info_url
+                )
+                url_jawaban, status_sumber = self._bangun_status_sumber(
+                    jawaban_sebagian, url_terbaca, url_kandidat, info_url,
+                    warisan=warisan,
+                )
+                # Bagian "Sumber" ditulis ulang dari URL yang benar-benar
+                # terbaca saja, agar URL tak terbaca tidak tampil sebagai sitasi.
+                jawaban_sebagian = self._rapikan_sumber_jawaban(
+                    jawaban_sebagian, url_jawaban, info_url
+                )
+                telemetri.tandai("hermes_jawaban_siap")
+                return {
+                    "ok": True,
+                    "status": "batas_langkah_tercapai",
+                    "jawaban": jawaban_sebagian,
+                    "pesan": (
+                        "Jawaban disusun dari bukti yang terbaca, tetapi agen "
+                        "mencapai batas langkah; sebagian pemeriksaan lanjutan "
+                        "mungkin belum lengkap."
+                    ),
+                    "sumber_terbaca": url_terbaca,
+                    "sumber_kandidat": url_kandidat,
+                    "status_sumber": status_sumber,
+                    "langkah": jumlah_tool,
+                    "runtime": rinci,
+                }
+
+            status_kode = (
+                "batas_langkah_tercapai" if batas_langkah
+                else "penyedia_tidak_tersedia"
+            )
             pesan = (
                 "Batas langkah agen tercapai. Coba pertanyaan yang lebih spesifik "
                 "atau singkat agar pencarian lebih cepat selesai."
@@ -510,29 +815,28 @@ class HermesRuntime:
             self.model_terverifikasi = str(model_aktual)
             _catat_model_terverifikasi(model_aktual, penyedia_aktual)
 
-        jumlah_tool, url_tool = self._tool_dan_sumber(session_hermes, status.get("created_at"))
-        url_jawaban = [
-            url for url in self._kumpulkan_url(jawaban) if url in url_tool
-        ]
-
-        status_sumber = {}
-        for url in url_tool:
-            status_sumber[url] = {
-                "retrieved": True,
-                "read": True,
-                "evidence": True,
-                "used": True,
-                "cited": url in url_jawaban,
-                "alasan": ["tool Hermes Agent"],
-            }
+        jumlah_tool, url_terbaca, url_kandidat, info_url = self._tool_dan_sumber(
+            session_hermes, status.get("created_at")
+        )
+        url_terbaca, info_url, warisan = self._sumber_warisan(
+            session_hermes, url_terbaca, info_url
+        )
+        url_jawaban, status_sumber = self._bangun_status_sumber(
+            jawaban, url_terbaca, url_kandidat, info_url, warisan=warisan
+        )
 
         if not jawaban:
             return {
                 "ok": False, "status": "sumber_tidak_tersedia", "jawaban": "",
                 "pesan": "Hermes Agent tidak menghasilkan jawaban akhir.",
-                "sumber_terbaca": url_tool, "status_sumber": status_sumber,
+                "sumber_terbaca": url_terbaca, "sumber_kandidat": url_kandidat,
+                "status_sumber": status_sumber,
                 "langkah": jumlah_tool, "runtime": rinci,
             }
+
+        # Samakan perilaku dengan cabang batas langkah: bagian "Sumber" hanya
+        # memuat URL yang benar-benar terbaca.
+        jawaban = self._rapikan_sumber_jawaban(jawaban, url_jawaban, info_url)
 
         telemetri.tandai("hermes_jawaban_siap")
         return {
@@ -540,7 +844,8 @@ class HermesRuntime:
             "status": "berhasil",
             "jawaban": jawaban,
             "pesan": "",
-            "sumber_terbaca": url_tool,
+            "sumber_terbaca": url_terbaca,
+            "sumber_kandidat": url_kandidat,
             "status_sumber": status_sumber,
             "langkah": jumlah_tool,
             "runtime": rinci,

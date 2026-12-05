@@ -25,7 +25,7 @@ Orkestrator internal, status tidak boleh disebut Hermes.
    |       [Hermes API Server :8642]
    |          - server-side Hermes AIAgent
    |          - reasoning, planning, memory, tool loop
-   |          - max_turns: 5
+   |          - max_turns: 8
    |             v
    |       [MCP toolset "uir"]
    |             v
@@ -135,7 +135,7 @@ model:
   base_url: https://tokenharbor.ai/v1
   key_env: DEEPSEEK_API_KEY
 agent:
-  max_turns: 5
+  max_turns: 8
 gateway:
   api_server:
     direct_model_requests: true

@@ -1,5 +1,6 @@
 """Uji jembatan Hermes Agent API Server tanpa memanggil jaringan."""
 
+import json
 import unittest
 from unittest import mock
 
@@ -85,11 +86,32 @@ class UjiHermesRuntime(unittest.TestCase):
         self.assertFalse(_model_cocok("gpt-4"))
         self.assertFalse(_model_cocok(""))
 
-    def test_url_hanya_uir_dan_tanpa_backslash(self):
-        url = self.runtime._kumpulkan_url(
-            'https://uir.ac.id/profil/\\ lalu https://example.com/halaman'
+    def test_urai_json_membuka_pembungkus_mcp_hermes(self):
+        dalam = '{"url": "https://uir.ac.id/profil/", "ok": true, "sumber": []}'
+        terbungkus = (
+            '<untrusted_tool_result source="mcp__uir__ambil_halaman">\n'
+            "preamble\n\n"
+            + json.dumps({"result": dalam, "structuredContent": {"result": dalam}})
+            + "\n</untrusted_tool_result>"
         )
-        self.assertEqual(url, ["https://uir.ac.id/profil/"])
+        data = self.runtime._urai_json(terbungkus)
+        self.assertEqual(data["url"], "https://uir.ac.id/profil/")
+        self.assertIs(data["ok"], True)
+
+    def test_urai_json_tetap_menerima_json_polos(self):
+        data = self.runtime._urai_json('{"ok": true, "status": "berhasil"}')
+        self.assertIs(data["ok"], True)
+        self.assertEqual(data["status"], "berhasil")
+
+    def test_url_publik_aman_tanpa_backslash(self):
+        url = self.runtime._kumpulkan_url(
+            'https://uir.ac.id/profil/\\ lalu https://example.com/halaman '
+            'http://tidak-aman.example/ https://127.0.0.1/privat'
+        )
+        self.assertEqual(
+            url,
+            ["https://uir.ac.id/profil/", "https://example.com/halaman"],
+        )
 
     def test_health_tidak_mengklaim_model_sebelum_inferensi(self):
         with mock.patch.object(self.runtime, "_permintaan", return_value={"status": "ok"}):
@@ -136,12 +158,24 @@ class UjiHermesRuntime(unittest.TestCase):
         self.assertTrue(hasil["ok"])
         self.assertEqual(hasil["runtime"]["model"], "deepseek-v4.1-flash:free")
         self.assertEqual(hasil["langkah"], 2)
+        # cari_uir hanya menghasilkan kandidat; sitasi harus berasal dari
+        # halaman yang benar-benar dibaca lewat ambil_halaman.
         self.assertEqual(
             hasil["sumber_terbaca"],
-            ["https://uir.ac.id/profil/", "https://uir.ac.id/program-pendidikan/"],
+            ["https://uir.ac.id/program-pendidikan/"],
+        )
+        self.assertEqual(
+            hasil["sumber_kandidat"],
+            ["https://uir.ac.id/profil/"],
+        )
+        self.assertFalse(
+            hasil["status_sumber"]["https://uir.ac.id/profil/"]["cited"]
+        )
+        self.assertFalse(
+            hasil["status_sumber"]["https://uir.ac.id/profil/"]["read"]
         )
         self.assertTrue(
-            hasil["status_sumber"]["https://uir.ac.id/profil/"]["cited"]
+            hasil["status_sumber"]["https://uir.ac.id/program-pendidikan/"]["read"]
         )
         self.assertTrue(self.runtime.model_terverifikasi)
 
@@ -192,6 +226,144 @@ class UjiHermesRuntime(unittest.TestCase):
         self.assertIn("lebih spesifik", hasil["pesan"])
 
     @mock.patch.object(hermes_runtime.time, "sleep")
+    def test_jawaban_saat_batas_langkah_tidak_dibuang(self, _tidur):
+        """Run 'failed' karena max_iterations tetap punya jawaban sah + bukti."""
+        url = "https://uir.ac.id/profil/"
+        status = {
+            "status": "failed",
+            "turn_exit_reason": "max_iterations_reached(5/5)",
+            "output": "Visi UIR ada di %s ." % url,
+            "runtime": {"model": "deepseek-v4.1-flash:free"},
+        }
+        panggilan = self._permintaan_berurutan({"run_id": "run-1"}, status)
+        terbaca = [url]
+        with mock.patch.object(self.runtime, "_permintaan", panggilan), \
+                mock.patch.object(
+                    self.runtime, "_tool_dan_sumber",
+                    return_value=(5, terbaca, [], {url: {"judul": "Profil UIR"}}),
+                ):
+            hasil = self.runtime.tanya("Apa visi UIR?", "sesi-1")
+        self.assertTrue(hasil["ok"])
+        self.assertEqual(hasil["status"], "batas_langkah_tercapai")
+        self.assertIn(url, hasil["jawaban"])
+        self.assertTrue(hasil["status_sumber"][url]["cited"])
+        self.assertTrue(hasil["status_sumber"][url]["evidence"])
+
+    def test_rapikan_sumber_membuang_url_tak_terbaca(self):
+        terbaca = "https://uir.ac.id/profil/pimpinan-uir/"
+        tak_terbaca = "https://uir.ac.id/assoc-prof-dr-admiral/"
+        jawaban = (
+            "Rektor UIR adalah Assoc. Prof. Dr. Admiral.\n\n"
+            "Sumber:\n- " + tak_terbaca + "\n- " + terbaca
+        )
+
+        hasil = self.runtime._rapikan_sumber_jawaban(
+            jawaban, [terbaca], {terbaca: {"judul": "Pimpinan UIR"}}
+        )
+
+        self.assertNotIn(tak_terbaca, hasil)
+        self.assertIn(terbaca, hasil)
+        self.assertEqual(hasil.count("Sumber:"), 1)
+
+    def test_rapikan_sumber_mempertahankan_url_terbaca(self):
+        url = "https://uir.ac.id/profil/"
+        jawaban = "Visi UIR ada di " + url + ".\n\nSumber:\n- " + url
+
+        hasil = self.runtime._rapikan_sumber_jawaban(
+            jawaban, [url], {url: {"judul": "Profil UIR"}}
+        )
+
+        self.assertIn("Sumber:", hasil)
+        self.assertIn(url, hasil)
+        self.assertIn("Profil UIR", hasil)
+
+    def test_rapikan_sumber_memberi_catatan_tanpa_sitasi(self):
+        jawaban = "Jawaban tanpa rujukan halaman.\n\nSumber:\n- https://example.com/x"
+
+        hasil = self.runtime._rapikan_sumber_jawaban(jawaban, [], {})
+
+        self.assertIn("Catatan:", hasil)
+        self.assertNotIn("https://example.com/x", hasil)
+
+    def test_status_sumber_mengenali_url_tanpa_skema(self):
+        url = "https://uir.ac.id/profil/"
+        jawaban = "Informasi profil ada di uir.ac.id/profil/."
+
+        url_jawaban, status_sumber = self.runtime._bangun_status_sumber(
+            jawaban, [url], [], {url: {"judul": "Profil UIR"}}
+        )
+
+        self.assertEqual(url_jawaban, [url])
+        self.assertTrue(status_sumber[url]["cited"])
+
+    @mock.patch.object(hermes_runtime.time, "sleep")
+    def test_tanya_menulis_ulang_sumber_hanya_halaman_terbaca(self, _tidur):
+        terbaca = "https://uir.ac.id/profil/"
+        tak_terbaca = "https://uir.ac.id/assoc-prof-dr-admiral/"
+        status = dict(self.status_selesai)
+        status["output"] = (
+            "Visi UIR ada di https://uir.ac.id/profil/.\n\n"
+            "Sumber:\n- " + tak_terbaca + "\n- " + terbaca
+        )
+        panggilan = self._permintaan_berurutan({"run_id": "run-1"}, status)
+        with mock.patch.object(self.runtime, "_permintaan", panggilan), \
+                mock.patch.object(
+                    self.runtime, "_tool_dan_sumber",
+                    return_value=(2, [terbaca], [], {terbaca: {"judul": "Profil UIR"}}),
+                ):
+            hasil = self.runtime.tanya("Apa visi UIR?", "sesi-1")
+
+        self.assertTrue(hasil["ok"])
+        self.assertNotIn(tak_terbaca, hasil["jawaban"])
+        self.assertIn(terbaca, hasil["jawaban"])
+
+    @mock.patch.object(hermes_runtime.time, "sleep")
+    def test_lanjutan_mewarisi_sumber_giliran_sebelumnya(self, _tidur):
+        url = "https://uir.ac.id/profil/pimpinan-uir/"
+        status = dict(self.status_selesai)
+        status["output"] = (
+            "Wakil Rektor UIR adalah Fathurrahman, Firdaus AR, dan "
+            "Deddy Purnomo Retno."
+        )
+        panggilan = self._permintaan_berurutan({"run_id": "run-2"}, status)
+        with mock.patch.object(self.runtime, "_permintaan", panggilan), \
+                mock.patch.object(
+                    self.runtime, "_tool_dan_sumber",
+                    side_effect=[
+                        (0, [], [], {}),
+                        (3, [url], [], {url: {"judul": "Pimpinan UIR"}}),
+                    ],
+                ) as tool_mock:
+            hasil = self.runtime.tanya(
+                "Siapa saja wakil rektornya?", "sesi-1"
+            )
+
+        self.assertTrue(hasil["ok"])
+        self.assertEqual(hasil["langkah"], 0)
+        self.assertEqual(hasil["sumber_terbaca"], [url])
+        self.assertIn(url, hasil["jawaban"])
+        self.assertIn("Sumber:", hasil["jawaban"])
+        self.assertTrue(hasil["status_sumber"][url]["cited"])
+        self.assertTrue(hasil["status_sumber"][url]["diwarisi"])
+        self.assertEqual(tool_mock.call_count, 2)
+
+    @mock.patch.object(hermes_runtime.time, "sleep")
+    def test_giliran_dengan_sumber_baru_tidak_mewarisi(self, _tidur):
+        url = "https://uir.ac.id/profil/"
+        panggilan = self._permintaan_berurutan(
+            {"run_id": "run-1"}, self.status_selesai
+        )
+        with mock.patch.object(self.runtime, "_permintaan", panggilan), \
+                mock.patch.object(
+                    self.runtime, "_tool_dan_sumber",
+                    return_value=(1, [url], [], {url: {"judul": "Profil UIR"}}),
+                ) as tool_mock:
+            hasil = self.runtime.tanya("Apa visi UIR?", "sesi-1")
+
+        self.assertFalse(hasil["status_sumber"][url].get("diwarisi", False))
+        self.assertEqual(tool_mock.call_count, 1)
+
+    @mock.patch.object(hermes_runtime.time, "sleep")
     def test_sesi_berbeda_menghasilkan_header_berbeda(self, _tidur):
         panggilan = self._permintaan_berurutan(
             {"run_id": "run-1"}, self.status_selesai, self.pesan,
@@ -228,7 +400,8 @@ class UjiHermesRuntime(unittest.TestCase):
         with mock.patch.object(
             hermes_runtime.urllib.request, "urlopen", return_value=Tanggapan()
         ) as buka:
-            self.assertTrue(self.runtime._tunggu_sse("run-1", "uir-sesi-1"))
+            terminal = self.runtime._tunggu_sse("run-1", "uir-sesi-1")
+        self.assertEqual(terminal["event"], "run.completed")
         permintaan = buka.call_args.args[0]
         self.assertEqual(permintaan.get_method(), "GET")
         self.assertEqual(permintaan.get_header("Accept"), "text/event-stream")

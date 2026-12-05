@@ -117,12 +117,28 @@ function pisahkanSumber(teks) {
   };
 }
 
+function hostPublikValid(host) {
+  if (typeof host !== 'string' || !host || host.length > 253) return false;
+  if (host === 'localhost' || host.startsWith('[') || host.includes(':')) return false;
+  // Alamat IP literal tidak ditampilkan sebagai sumber; hanya nama domain.
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return false;
+  const label = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
+  if (!new RegExp(`^${label}(?:\\.${label})+$`).test(host)) return false;
+  const tld = host.split('.').pop();
+  if (['local', 'localhost', 'internal', 'lan', 'home', 'test', 'invalid'].includes(tld)) return false;
+  // Tolak lookalike domain UIR, mis. uir.ac.id.evil.example atau eviluir.ac.id.
+  const domainUir = host === 'uir.ac.id' || host.endsWith('.uir.ac.id');
+  if (host.includes('uir.ac.id') && !domainUir) return false;
+  return true;
+}
+
 export function urlSumberValid(nilai) {
   if (typeof nilai !== 'string' || !nilai.trim()) return null;
   try {
     const url = new URL(nilai.trim());
-    if (url.protocol !== 'https:' || url.hostname !== 'uir.ac.id') return null;
+    if (url.protocol !== 'https:') return null;
     if (url.username || url.password || (url.port && url.port !== '443')) return null;
+    if (!hostPublikValid(url.hostname)) return null;
     return url;
   } catch {
     return null;
@@ -219,7 +235,9 @@ function tambahInline(induk, teks, opsi) {
     } else if (item.jenis === 'sumber') {
       induk.appendChild(document.createTextNode('Sumber: '));
       induk.appendChild(buatTautan(
-        `${urlSumberValid(cocok[1]) ? urlSumberValid(cocok[1]).hostname : 'uir.ac.id'}${urlSumberValid(cocok[1]) ? urlSumberValid(cocok[1]).pathname : ''}`,
+        urlSumberValid(cocok[1])
+          ? `${urlSumberValid(cocok[1]).hostname}${urlSumberValid(cocok[1]).pathname}`
+          : 'sumber',
         cocok[1],
         'md-link',
       ));

@@ -3560,6 +3560,46 @@ def _rekam_mendukung_jawaban(record, question, isi):
     return True
 
 
+# Model kadang menulis URL tanpa skema, mis. "(uir.ac.id/program-pendidikan/)".
+# Pola ini mengambil URL utuh atau tanpa skema agar pencocokan tetap ketat:
+# host dan path harus sama, bukan sekadar potongan domain.
+_URL_DALAM_TEKS = re.compile(
+    r"((?:https?://)?(?:www\.)?[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?:/[^\s<>\"'()\[\]{}]*)?)",
+    re.I,
+)
+
+
+def _normalisasi_url_cocok(url):
+    """Normalisasi URL untuk perbandingan: tanpa skema/www/query/fragmen."""
+    teks = str(url or "").strip()
+    teks = re.sub(r"^https?://", "", teks, flags=re.I)
+    teks = re.sub(r"^www\.", "", teks, flags=re.I)
+    teks = teks.split("#", 1)[0].split("?", 1)[0]
+    return teks.rstrip("/").lower()
+
+
+def _cocok_url_dalam_teks(url, teks):
+    """Apakah URL muncul utuh, termasuk bila model menghilangkan skema.
+
+    Perbandingan memakai host+path yang dinormalisasi sehingga
+    ``uir.ac.id/profil/`` tidak dianggap sama dengan
+    ``uir.ac.id/profil/pimpinan-uir/``.
+    """
+    if not url or not teks:
+        return False
+    if url in teks:
+        return True
+
+    target = _normalisasi_url_cocok(url)
+    if not target:
+        return False
+
+    return any(
+        _normalisasi_url_cocok(cocok.group(1)) == target
+        for cocok in _URL_DALAM_TEKS.finditer(teks)
+    )
+
+
 def _sumber_dipakai(answer, records, question):
     """Kumpulkan URL halaman yang benar-benar dipakai, bukan sekadar dibaca."""
 
@@ -3572,7 +3612,9 @@ def _sumber_dipakai(answer, records, question):
         if not url or url in keluaran:
             continue
 
-        if url in isi or _rekam_mendukung_jawaban(record, question, isi):
+        if _cocok_url_dalam_teks(url, isi) or _rekam_mendukung_jawaban(
+            record, question, isi
+        ):
             keluaran.append(url)
 
     return keluaran

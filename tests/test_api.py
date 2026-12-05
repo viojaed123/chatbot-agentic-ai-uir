@@ -284,8 +284,35 @@ class TestSumberApi(unittest.TestCase):
             [
                 {"url": URL_VALID, "judul": ""},
                 {"url": URL_VALID_2, "judul": ""},
+                {"url": "https://www.uir.ac.id/www", "judul": ""},
             ],
         )
+        self.assertNotIn("uir.ac.id.evil.com", respons.text)
+
+    def test_kandidat_dipisahkan_dari_sumber_terverifikasi(self):
+        pembuat = PembuatOrketru(hasil=hasil_berhasil(
+            sumber_kandidat=[
+                "https://uir.ac.id/kandidat-belum-dibaca",
+                "https://example.com/paper",
+                "http://tidak-aman.example/",
+            ],
+            sumber_terbaca=[URL_VALID],
+        ))
+        client = klien(pembuat)
+
+        respons = client.post("/api/chat", json={"question": "Sumber"})
+        data = respons.json()
+
+        self.assertEqual([item["url"] for item in data["sumber"]], [URL_VALID])
+        self.assertEqual(
+            [item["url"] for item in data["kandidat"]],
+            [
+                "https://uir.ac.id/kandidat-belum-dibaca",
+                "https://example.com/paper",
+            ],
+        )
+        self.assertTrue(all(item["status"] == "kandidat" for item in data["kandidat"]))
+        self.assertNotIn("http://tidak-aman.example/", respons.text)
 
     def test_judul_sumber_diambil_dari_bukti_orkestrator(self):
         pembuat = PembuatOrketru(hasil=hasil_berhasil(

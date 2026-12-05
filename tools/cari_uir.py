@@ -220,6 +220,44 @@ _PETA_TOPIK_PENCARIAN = (
 )
 
 
+def _bonus_kanonik(kata_kunci, item):
+    """Bonus untuk halaman resmi yang memuat teks lengkap topik tertentu.
+
+    Ini hanya strategi pemeringkatan URL; isi jawaban tetap berasal dari
+    halaman yang benar-benar dibaca. Halaman berita tidak mendapat bonus ini.
+    """
+    if not isinstance(item, dict):
+        return 0
+
+    token = _token_topik(_tanpa_site(kata_kunci))
+    url = str(item.get("url", "")).lower().rstrip("/")
+    jalur = urllib.parse.urlsplit(url).path.rstrip("/")
+    bonus = 0
+
+    if token.intersection({"visi", "misi", "vision", "mission"}):
+        if jalur == "/en/profile":
+            bonus += 40
+        elif jalur == "/profil":
+            bonus += 14
+
+    if token.intersection({
+        "pimpinan", "rektor", "wakil", "dekan", "direktur",
+        "struktur", "leadership", "board",
+    }):
+        if "pimpinan-uir" in jalur or "leadership-board" in jalur:
+            bonus += 24
+
+    if token.intersection({"fakultas", "prodi", "program", "studi", "jurusan"}):
+        if "program-pendidikan" in jalur:
+            bonus += 14
+
+    if token.intersection({"sejarah", "berdiri", "didirikan"}):
+        if jalur in ("/profil", "/en/profile"):
+            bonus += 10
+
+    return bonus
+
+
 def _bonus_katalog(item):
     """Bobot katalog: halaman indeks resmi lebih tinggi dari halaman umum."""
     if not isinstance(item, dict):
@@ -377,6 +415,10 @@ def _perlu_sitemap(kata_kunci):
         "fasilitas", "sarana", "prasarana", "laboratorium",
         "perpustakaan", "pimpinan", "rektor", "dekan", "direktur",
         "akreditasi", "akreditas", "profesor", "dosen", "guru", "besar",
+        # Halaman /en/profile/ memuat teks Vision/Mission lengkap; halaman
+        # /profil/ menampilkan misi sebagai gambar. Sitemap diperlukan agar
+        # kandidat teks kanonik itu ikut dipertimbangkan.
+        "visi", "misi", "vision", "mission",
     }))
 
 
@@ -443,6 +485,8 @@ def _skor_kandidat(kata_kunci, item):
         # Halaman kontak/maps/profil resmi lebih penting daripada artikel yang
         # hanya memuat kata "lokasi" pada judul (misalnya jadwal CBT).
         skor += _bonus_lokasi(item)
+
+    skor += _bonus_kanonik(kata_kunci, item)
 
     info_dosen = perencana.pahami_dosen(kata_kunci)
     if info_dosen["aktif"]:
@@ -629,6 +673,12 @@ def _normalisasi_query(query):
         "penerimaan mahasiswa",
     )):
         return "penerimaan mahasiswa baru"
+
+    # Visi/misi UIR: halaman /profil/ menampilkan misi sebagai gambar,
+    # sedangkan /en/profile/ memuat teks Vision/Mission lengkap. Kata kunci
+    # kanonik ini memicu sitemap dan bonus halaman teks tersebut.
+    if re.search(r"\b(visi|vision|misi|mission)\b", teks):
+        return "visi misi profil UIR"
 
     # Pertanyaan tentang profil UIR.
     if any(kata in teks for kata in (

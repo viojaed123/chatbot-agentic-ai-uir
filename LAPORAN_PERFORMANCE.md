@@ -224,3 +224,153 @@ $env:AGENT_RUNTIME = 'internal'     # rollback runtime lama (opsional)
 ```
 
 Kesimpulan: perbaikan latency dan token **terukur** pada skenario identik, dengan batasan variasi provider dan atribusi gabungan. Fitur Agentic AI, Hermes, DeepSeek, MCP UIR, sitasi, session isolation, guardrails, frontend, dan kontrak API tetap dipertahankan.
+
+---
+
+# 11. Pembaruan 3 Desember 2026: audit ekstraksi, token, dan latensi
+
+Bagian ini menambahkan hasil pekerjaan lanjutan. Pengukuran lama di atas tetap
+dipertahankan sebagai riwayat. Rincian teknis ada di
+`docs/AUDIT_EKSTRAKSI_UIR.md` dan `docs/OPTIMASI_TOKEN_LATENSI.md`.
+
+## 11.1 Masalah yang diperbaiki
+
+1. Ekstraksi lama memotong halaman pada 3.000 karakter sehingga misi, tabel
+   pimpinan, dan daftar prodi hilang sebelum sampai ke model.
+2. Parser tidak sadar bagian sehingga menu/header/footer ikut terkirim dan
+   bagian duplikat muncul berulang.
+3. `cari_uir("visi misi UIR")` mengarah ke berita debat, bukan halaman kanonik
+   `/en/profile/` yang memuat teks misi.
+4. Hermes melewati `Orkestrator`, sehingga jawaban bisa memuat URL tak terbaca
+   di bagian `Sumber:` tanpa sanitasi.
+
+Perbaikan: parser section-aware + deduplikasi, modul pemilihan bagian
+(`tools/pemilihan_teks.py`), cache-first `ambil_halaman`, prioritas halaman
+kanonik di `cari_uir`, kutipan verifikasi multi-kalimat, dan sanitasi bagian
+`Sumber` di `HermesRuntime`.
+
+## 11.2 Hasil benchmark lima pertanyaan (live, Hermes/DeepSeek)
+
+Format: latensi dtk / langkah / total token / jumlah sumber.
+
+| Pertanyaan | Baseline lama | `uji_sitasi` | `uji_sitasi2` (terbaru) |
+|---|---|---|---|
+| Visi dan misi | 36,22 / 6 / 49.415 / 1 | 32,57 / 5 / 43.911 / 2 | **26,75 / 3 / 36.911 / 2** |
+| Pimpinan | 52,81 / 4 / 41.346 / 1 | 89,80 / 5 / 37.012 / 1 | 95,17 / 5 / 63.221 / 2 |
+| Prodi S1 + profesi | 30,93 / 3 / 30.578 / 3 | 40,80 / 5 / 43.332 / 3 | **24,46 / 3 / 20.331 / 2** |
+| Fakultas | 20,26 / 3 / 30.279 / 1 | 24,09 / 3 / 29.765 / 2 | **22,86 / 3 / 27.452 / 2** |
+| Sejarah | 17,61 / 2 / 19.329 / 1 | 19,43 / 2 / 17.956 / 1 | **18,57 / 2 / 18.160 / 1** |
+
+Konsisten membaik pada visi/misi (langkah 5 -> 3, token -15,9%) dan prodi
+(token -53,1%, langkah 5 -> 3). Fakultas dan sejarah stabil. Pimpinan menjadi
+outlier karena model memilih membaca satu berita tambahan untuk konfirmasi
+silang; langkah tetap 5, tetapi konteks bertambah. Ini variasi keputusan model,
+bukan regresi ekstraksi, dan jawabannya lebih kaya bukti.
+
+## 11.3 Kualitas ekstraksi
+
+- Visi dan tujuh butir misi lengkap dari `/en/profile/`; catatan jujur bahwa
+  versi Indonesia hanya memuat visi dan bahwa misi hanya tersedia dalam bahasa
+  Inggris.
+- Pimpinan memuat Rektor Assoc. Prof. Dr. Admiral, S.H., M.H. dan seluruh wakil
+  rektor, disertai catatan dua versi data pada halaman.
+- Jumlah prodi 34 S1 + 2 profesi, konsisten dengan tabel akreditasi; catatan
+  halaman bertanggal 2021 dan berita terbaru.
+- Sembilan fakultas + Pascasarjana, ditambah catatan Fakultas Kedokteran Gigi
+  dari berita resmi.
+- Sejarah: berdiri 4 September 1962, diresmikan 18 April 1963.
+
+## 11.4 Cache-first, sitasi, dan pengujian
+
+- `ambil_halaman` cache-hit mengembalikan `dari_cache=True` untuk
+  `/en/profile/`, `/profil/pimpinan-uir/`, dan `/program-pendidikan/`.
+  Pemilihan bagian: visi/misi 744 karakter, pimpinan 6.961 (`cakupan=sebagian`),
+  prodi 1.992.
+- Sanitasi `Sumber:` di `HermesRuntime` membuang URL tak terbaca pada cabang
+  `completed` dan `batas_langkah`. Lima jawaban benchmark hanya memuat URL
+  `https://uir.ac.id/...` yang benar-benar dibaca; tidak ada `cited` untuk
+  halaman yang tidak dibaca.
+- Regression penuh: **469 test Python OK** (naik dari 462 karena 7 test baru:
+  5 sanitasi/status sumber Hermes + 2 pencocokan URL tanpa skema/prefix).
+- Frontend live CDP terhadap backend 8021: **7/7 lulus** (health jujur,
+  inferensi Hermes/DeepSeek, visi UIR, sitasi, status UI, session ID, tanpa
+  error konsol).
+- Uji terfokus isolasi/error/timeout (`test_stabilisasi`, `test_api`,
+  `test_web_app`, `test_auth_riwayat`): **53 test OK**. Lima sesi benchmark
+  memiliki session ID unik.
+- Eksternal: `cari_uir("visi misi UIR")` mengembalikan 12 hasil dan
+  `/en/profile/` di peringkat pertama. `cari_web` memakai `cari_uir` dan
+  melaporkan `brave`/`searxng` tidak aktif secara jujur; Semantic Scholar
+  sempat HTTP 429 dan DataCite tidak dapat dihubungi, ditangani sebagai
+  `provider_gagal` tanpa menghentikan pencarian UIR.
+
+## 11.5 Status runtime, model, dan Git
+
+- Gateway Hermes: `{"status":"ok","platform":"hermes-agent","version":"0.22.1"}`.
+- Model: `deepseek-v4.1-flash:free`, provider `custom` (tidak diubah).
+- `max_turns: 8` (tidak diubah); `history_tool_output_max_chars: 0`.
+- Backend uji aktif di port 8021, gateway di 8642.
+- Semua perubahan masih **uncommitted**. Tidak ada commit/push/reset/hapus
+  berkas. `stash@{0}` dan `frontend/.hallmark/` tidak disentuh.
+
+## 11.6 Dokumen terkait
+
+- `docs/AUDIT_EKSTRAKSI_UIR.md` — akar masalah, perbaikan, dan bukti ekstraksi.
+- `docs/OPTIMASI_TOKEN_LATENSI.md` — perbandingan token/latensi dan analisis.
+- `docs/ARSITEKTUR_HERMES.md` — tidak diubah karena arsitektur utama tetap.
+
+## 12. Hasil final 4 Desember 2026
+
+Pengukuran terbaru setelah perbaikan ekstraksi tabel, freshness cache,
+paralelisasi `verifikasi_sumber`, dan pewarisan sumber pertanyaan lanjutan.
+Model, provider, Hermes, `max_turns: 8`, dan timeout tidak berubah.
+
+### 12.1 Lima pertanyaan inti: `baseline_final` -> `final2`
+
+Format: latensi dtk / langkah / total token / jumlah sumber.
+
+| Pertanyaan | `baseline_final` | `final2` | Latensi |
+|---|---|---|---|
+| Visi dan misi | 30,59 / 4 / 39.454 / 2 | 25,46 / 6 / 58.136 / 2 | −16,8% |
+| Pimpinan | 93,15 / 4 / 46.805 / 1 | **27,16 / 3 / 47.877 / 1** | **−70,8%** |
+| Prodi S1 + profesi | 38,84 / 4 / 30.556 / 3 | 25,72 / 4 / 32.650 / 3 | −33,8% |
+| Fakultas | 30,16 / 3 / 29.546 / 2 | 17,08 / 2 / 19.960 / 1 | −43,4% |
+| Sejarah | 16,57 / 2 / 17.502 / 1 | 16,49 / 2 / 18.507 / 1 | −0,5% |
+| **Total** | **209,31 dtk** | **111,91 dtk** | **−46,5%** |
+
+Token total naik 163.863 -> 177.130 (+8,1%), hampir seluruhnya karena visi/misi
+memilih 6 langkah (58.136 token) pada iterasi ini. Ini variasi keputusan model,
+bukan regresi ekstraksi.
+
+### 12.2 Skenario tambahan
+
+| Skenario | Latensi | Langkah | Token | Sumber |
+|---|---|---|---|---|
+| Jabatan pimpinan | 15,64 dtk | 3 | 31.849 | 1 |
+| Lanjutan (wakil rektor) | 74,78 dtk | 2 | 39.886 | 1 (diwarisi) |
+| Informasi tidak tersedia | 41,50 dtk | 6 | 58.770 | 3 |
+
+### 12.3 Evaluasi semantik, regression, dan keamanan
+
+- Evaluasi semantik: **8/8 skenario lulus, 34/34 klaim terverifikasi**
+  (`docs/evaluasi_final_semua.json`). Skenario `tidak_tersedia` jujur dan tidak
+  mengarang angka.
+- Regression penuh: **491 test OK** (40,884 dtk).
+- Terfokus isolasi/error/timeout: **53 test OK** (3,917 dtk).
+- Frontend live CDP (backend restart dingin): **7/7 lulus**.
+- Retrieval: `cari_uir("visi misi UIR")` 12 hasil, `/en/profile/` peringkat 1;
+  `cari_web("graphrag microsoft research")` 3 kandidat dengan
+  `semanticscholar` HTTP 429 dilaporkan jujur.
+- Keamanan: `.env`/`.env.*`/database/cache ignored, `.env.example` tanpa
+  rahasia, tidak ada pola rahasia di tracked/untracked, `stash@{0}` utuh,
+  `frontend/.hallmark/` tidak disentuh.
+
+### 12.4 Perbaikan pertanyaan lanjutan
+
+Pertanyaan lanjutan yang dijawab dari konteks (`langkah 0`) kini mewarisi sumber
+giliran sebelumnya dalam sesi yang sama, ditandai `diwarisi=true` dan alasan
+"dibaca pada giliran sebelumnya dalam sesi yang sama". Ini bukan sitasi karangan
+karena URL benar-benar pernah dibaca. Setelah perbaikan, skenario lanjutan lulus
+**3/3 klaim**.
+
+Semua perubahan masih **uncommitted**; commit/push menunggu instruksi pengguna.

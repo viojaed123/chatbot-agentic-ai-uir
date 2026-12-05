@@ -1,8 +1,14 @@
 # UIR AI Assistant
 
 Chatbot informasi internal Universitas Islam Riau berbasis **Agentic AI**.
-Jawaban faktual hanya diambil dari halaman publik `https://uir.ac.id/`,
-diverifikasi terhadap teks yang benar-benar terbaca, dan disertai tautan sumber.
+Jawaban faktual diambil dari halaman publik yang benar-benar dibaca,
+diverifikasi terhadap teks sumber, dan disertai tautan sumber.
+
+Sumber diprioritaskan berurutan: (1) `uir.ac.id` dan seluruh `*.uir.ac.id`,
+(2) situs resmi pemerintah/lembaga seperti PDDikti, BAN-PT, dan kementerian,
+(3) jurnal/akademik, lalu (4) situs umum yang kredibel. Pencarian umum lintas
+internet aktif bila `BRAVE_SEARCH_API_KEY` atau `SEARXNG_URL` diatur; tanpa itu
+sistem tetap jujur melaporkan keterbatasannya.
 
 **Runtime utama saat ini adalah Hermes Agent resmi (NousResearch)**, bukan
 orkestrator internal. Reasoning, planning, tool calling, dan execution loop
@@ -19,9 +25,12 @@ frontend/ (Vue 3 + Vite; Streamlit lama tetap ada)
                                 -> Hermes AIAgent: reasoning + planning + tool loop
                                         -> MCP toolset "uir"
                                                 -> mcp_uir_server.py
-                                                        -> tools/cari_uir.py
+                                                        -> tools/cari_uir.py        (prioritas UIR)
+                                                        -> tools/cari_web.py        (akademik/lembaga/umum)
                                                         -> tools/ambil_halaman.py
-                                                        -> tools/baca_cache.py (cache 24 jam)
+                                                        -> tools/baca_cache.py      (cache lintas domain)
+                                                        -> tools/verifikasi_sumber.py
+                                                        -> tools/web_access.py      (validasi, DNS pinning, robots)
 
 Rollback sementara:
         web/api.py -> app/orchestrator.py -> app/model_client.py
@@ -43,10 +52,25 @@ frontend dipetakan ke header Hermes `X-Hermes-Session-Id` dan
   disimpan bersama di `app/hermes_runtime.py` sehingga health pada proses yang
   sama ikut berubah menjadi `model_tersedia=true`.
 - Frontend juga hanya menaikkan status menjadi `Siap ... Hermes Agent` setelah
-  menerima `detail_model` dengan `agent=hermes`, `status=completed`, dan model
-  DeepSeek yang valid.
+  menerima `detail_model` dengan `agent=hermes` dan model DeepSeek yang valid,
+  dengan status run `completed` atau status API `batas_langkah_tercapai`
+  (jawaban yang diselamatkan tetap berasal dari model terverifikasi).
 - Sitasi dibangun hanya dari pesan tool `mcp__uir__*` pada transkrip sesi
   Hermes. URL dari teks jawaban model saja tidak cukup untuk dijadikan bukti.
+
+| Tool | Fungsi |
+|---|---|
+| `cari_uir` | Cari halaman pada `uir.ac.id` dan seluruh subdomainnya (prioritas utama). |
+| `cari_web` | Cari kandidat eksternal: akademik, repositori, lembaga, atau umum bila provider dikonfigurasi. |
+| `ambil_halaman` | Ambil dan ekstrak teks satu halaman publik aman; isi selalu data tidak tepercaya. |
+| `baca_cache` | Baca cache lokal lintas domain tanpa jaringan; `refresh=true` memaksa ambil ulang. |
+| `verifikasi_sumber` | Baca dan nilai 1–5 URL (relevansi, kredibilitas, aktualitas, konflik); hanya halaman terbaca yang boleh dikutip. |
+
+Hasil `cari_uir` dan `cari_web` adalah **kandidat**, bukan bukti. Fakta baru
+hanya boleh disimpulkan setelah `ambil_halaman`, `baca_cache`, atau
+`verifikasi_sumber` benar-benar membaca halaman. Konflik angka antarsumber
+ditampilkan apa adanya; informasi tanpa tanggal tidak boleh disebut "terbaru".
+Pertanyaan sensitif memerlukan minimal dua sumber independen.
 
 ## Menjalankan
 
@@ -104,6 +128,15 @@ python -m uvicorn web.api:app --host 127.0.0.1 --port 8000
 | `DEEPSEEK_MODEL` | `deepseek-v4.1-flash:free` | ID model yang diverifikasi |
 | `MODEL_PROVIDER` | `deepseek` | Hanya untuk runtime internal |
 | `OLLAMA_*` | nilai lama | Hanya rollback internal |
+| `BRAVE_SEARCH_API_KEY` | — | Opsional; mengaktifkan pencarian web umum Brave |
+| `SEARXNG_URL` | — | Opsional; instance SearXNG HTTPS untuk pencarian umum |
+| `SEARXNG_TOKEN` | — | Opsional; token Bearer SearXNG bila instance memerlukannya |
+
+Pencarian UIR, akademik (Crossref/OpenAlex/Semantic Scholar/DataCite),
+repositori (GitHub), dan lembaga (BAN-PT) berjalan tanpa kredensial tambahan.
+Batas keamanan web (HTTPS 443, redirect maksimal 5, 2 MB, timeout 10 detik,
+whitelist content-type) adalah konstanta di `tools/web_access.py` agar tidak
+mudah dilonggarkan lewat salah konfigurasi.
 
 `.env` dimuat otomatis saat paket `app` diimpor, tetapi export shell tetap
 lebih prioritas (`os.environ.setdefault`).
@@ -125,10 +158,13 @@ lebih prioritas (`os.environ.setdefault`).
 
 `POST /api/chat` mempertahankan field lama (`ok`, `status`, `jawaban`, `sumber`,
 `langkah`, `pesan`, `session_id`, `waktu`, `performansi`) dan menambahkan
-`agent_runtime` serta `detail_model` (`agent`, `run_id`, `model`, `provider`,
-`status`, `usage`). Tamu tetap dapat bertanya tanpa akun; `conversation_id`
-hanya berlaku untuk pengguna yang sudah masuk. `performansi` berisi waktu, tool,
-cache, dan token; tidak berisi pertanyaan, jawaban, riwayat, atau kredensial.
+`agent_runtime`, `detail_model`, serta `kandidat`. Field `sumber` hanya berisi
+halaman yang benar-benar dibaca dan dikutip; `kandidat` berisi URL hasil
+pencarian yang belum dibaca dan tidak boleh dipakai sebagai sitasi. `kandidat`
+juga memuat `domain`, `jenis`, dan `status="kandidat"`. Tamu tetap dapat
+bertanya tanpa akun; `conversation_id` hanya berlaku untuk pengguna yang sudah
+masuk. `performansi` berisi waktu, tool, cache, dan token; tidak berisi
+pertanyaan, jawaban, riwayat, atau kredensial.
 
 Akun dan riwayat disimpan di SQLite `database/aura.db` (override dengan
 `AURA_DB_PATH`). Cookie sesi `aura_session` bersifat HttpOnly, SameSite=Lax,
@@ -147,14 +183,18 @@ node --experimental-websocket tests/uji_frontend_cdp_hermes.js   # butuh backend
 
 Hasil terkini (2 Des 2026):
 
+- **440 test** unit/integrasi Python lulus tanpa kegagalan
+  (`python -m unittest discover -s tests -p "test_*.py"`).
+- Test baru Open Web Research mencakup validasi URL/domain, SSRF/IP privat,
+  redirect, robots, tipe/ukuran konten, prompt injection, prioritas UIR,
+  pencarian eksternal, konflik sumber, cache lintas domain, dan integrasi
+  Hermes–MCP–sitasi.
 - **25/25** test API dan auth/riwayat lulus.
 - **18/18** pemeriksaan browser headless dengan API mock lulus: beranda,
   responsif 375px, chat tamu, XSS/sumber, login, daftar, riwayat, hapus,
   lanjutan `conversation_id`, salin, dan health gagal.
 - Uji live Hermes belum dijalankan ulang terhadap UI Vue di lingkungan ini;
   skrip live tetap disediakan untuk backend `AGENT_RUNTIME=hermes`.
-- `python -m unittest discover -s tests` membutuhkan paket `mcp` untuk dua modul
-  MCP; tanpa paket itu hasilnya 328 test dengan 2 error impor dan 4 skip.
 
 Rincian bukti, endpoint, tool, performa, warning, dan rollback ada di
 [`LAPORAN_MIGRASI.md`](LAPORAN_MIGRASI.md),
@@ -169,7 +209,11 @@ pengujian memakai 8012/8013, gateway Hermes memakai 8642, Ollama rollback 11434.
 
 ## Batasan
 
-- Hanya halaman publik `uir.ac.id`; HTTPS eksak, robots, timeout, dan rate limit divalidasi.
+- Akses web hanya HTTPS publik, tanpa login/CAPTCHA, dengan validasi hostname,
+  DNS pinning, penolakan IP privat/metadata cloud, serta robots.txt per host.
+- Pencarian umum lintas internet memerlukan `BRAVE_SEARCH_API_KEY` atau
+  `SEARXNG_URL`. Tanpa provider tersebut, `cari_web` melaporkan
+  `provider_tidak_tersedia` dan tidak berpura-pura mencari seluruh internet.
 - Sesi agen dan riwayat tamu hanya di memori proses; akun serta percakapan
   pengguna yang masuk tersimpan di SQLite sampai dihapus.
 - Jika bukti kurang, chatbot menjawab jujur `bukti_tidak_cukup` atau

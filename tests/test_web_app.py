@@ -113,19 +113,28 @@ class UjiWebApp(unittest.TestCase):
             helpers.sumber_terverifikasi({"sumber_terbaca": [URL, URL]}), [URL]
         )
 
-    # 7. URL eksternal tidak ditampilkan sebagai sumber resmi
-    def test_url_eksternal_ditolak(self):
+    # 7. Hanya URL HTTPS publik aman yang ditampilkan
+    def test_hanya_url_publik_aman_yang_ditampilkan(self):
         buruk = [
-            "https://example.com/beasiswa",
             "http://uir.ac.id/beasiswa",
+            "https://uir.ac.id:8443/beasiswa",
+            "https://uir.ac.id.evil.example/beasiswa",
+            "https://127.0.0.1/beasiswa",
+            "bukan-url",
+        ]
+        baik = [
+            "https://example.com/beasiswa",
             "https://www.uir.ac.id/beasiswa",
             "https://mahasiswa.uir.ac.id/beasiswa",
-            "https://uir.ac.id:8443/beasiswa",
-            "bukan-url",
         ]
         self.assertEqual(helpers.sumber_terverifikasi({"sumber_terbaca": buruk}), [])
         self.assertEqual(
-            helpers.sumber_terverifikasi({"sumber_terbaca": buruk + [URL]}), [URL]
+            helpers.sumber_terverifikasi({"sumber_terbaca": buruk + baik}),
+            baik,
+        )
+        self.assertEqual(
+            helpers.sumber_terverifikasi({"sumber_terbaca": buruk + baik + [URL]}),
+            baik + [URL],
         )
 
     # 8. Error Ollama ditangani ramah

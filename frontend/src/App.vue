@@ -132,7 +132,13 @@ function statusChat(data) {
   const rinci = data.detail_model && typeof data.detail_model === 'object' ? data.detail_model : null;
   if (!rinci || rinci.agent !== 'hermes') return;
   const model = typeof rinci.model === 'string' ? rinci.model.trim() : '';
-  if (!model || String(rinci.status || '').toLowerCase() !== 'completed') return;
+  const statusRun = String(rinci.status || '').toLowerCase();
+  // Jawaban yang diselamatkan saat batas langkah tetap berasal dari model yang
+  // sudah diverifikasi (backend hanya menyelamatkan bila model cocok dan ada
+  // bukti terbaca). Tanpa ini, banner tetap "Memeriksa layanan" padahal model
+  // sudah terbukti aktif.
+  const diselamatkan = data.status === 'batas_langkah_tercapai';
+  if (!model || (statusRun !== 'completed' && !diselamatkan)) return;
   health.value = {
     ...(health.value || {}),
     ok: true,
